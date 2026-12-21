@@ -53,6 +53,8 @@ The exporter is set explicitly, so a stray OTLP or Agent 365 setting in the envi
 | ASP.NET Core trace filter | Skips `/health/*` | Probes poll every few seconds, so tracing them would bury real requests and spend the sampling budget |
 | Live Metrics | On | The distro's default |
 
+Since .NET 11, the ASP.NET Core host tags every request trace itself, including the caller's IP address (`client.address`, `network.peer.address`). The registration turns those host tags off with the `AppContext` switch `Microsoft.AspNetCore.Hosting.SuppressActivityOpenTelemetryData`, and the OpenTelemetry instrumentation still records the method, route, status, and URL.
+
 ## What each request records
 
 ### The request trace
@@ -151,6 +153,6 @@ A log written with an exception, such as "Delivery {DeliveryId} failed on its la
 | `Unit.Test/Api/Options/ApplicationInsightsOptionsValidatorTests.cs` | The connection string and `TracesPerSecond` rules |
 | `Unit.Test/Service/Emails/Attachments/AttachmentUploadProcessorTests.cs`, `.../Sending/EmailDispatchProcessorTests.cs` | The upload as a root activity that ends in Error when the store fails, and a dispatch run with each delivery under it, using `ActivityCollector` to listen to the `Andes.Mailer` source |
 | `Integration.Test/Middleware/RequestLoggingIntegrationTests.cs` | The line, end to end, with `FakeLogger`: the caller, route, status, and a 32-hex trace id; the 404 the exception handler writes for another team's route; and no line for a health probe |
-| `Integration.Test/Startup/TelemetryStartupIntegrationTests.cs` | Probes are not traced; other requests are |
+| `Integration.Test/Startup/TelemetryStartupIntegrationTests.cs` | Probes are not traced; other requests are; an exported request trace has its method and status, no duplicate tags, and not the caller's IP address |
 
 The integration suite needs Docker, as the rest of it does.

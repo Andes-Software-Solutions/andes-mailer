@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "api: build",
-      "program": "${workspaceFolder}/andes-mailer-api/Andes.Mailer.Api/bin/Debug/net10.0/Andes.Mailer.Api.dll",
+      "program": "${workspaceFolder}/andes-mailer-api/Andes.Mailer.Api/bin/Debug/net11.0/Andes.Mailer.Api.dll",
       "cwd": "${workspaceFolder}/andes-mailer-api/Andes.Mailer.Api",
       // The UI's dev proxy forwards /api/** to https://localhost:7093, which only the https profile serves.
       "launchSettingsFilePath": "${workspaceFolder}/andes-mailer-api/Andes.Mailer.Api/Properties/launchSettings.json",

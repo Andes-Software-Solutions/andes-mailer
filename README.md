@@ -39,7 +39,7 @@ Andes Mailer lets teams prepare email together and send it from a shared mailbox
 
 | Path | Holds |
 | --- | --- |
-| [andes-mailer-api/](andes-mailer-api/) | .NET 10 Minimal API solution (`Andes.Mailer.slnx`): Api, Service, Repository, Entity, Dto, and Common projects, plus unit and integration tests |
+| [andes-mailer-api/](andes-mailer-api/) | .NET 11 Minimal API solution (`Andes.Mailer.slnx`): Api, Service, Repository, Entity, Dto, and Common projects, plus unit and integration tests |
 | [andes-mailer-ui/](andes-mailer-ui/) | Angular 22 workspace with a feature-first `core` / `features` / `shared` layout and lint-enforced layer boundaries |
 | [docs/](docs/) | Developer documentation by topic |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)) |
@@ -47,7 +47,7 @@ Andes Mailer lets teams prepare email together and send it from a shared mailbox
 
 ## Prerequisites
 
-- [.NET SDK 10.0.403](https://dotnet.microsoft.com/download) or a later feature band (see [global.json](andes-mailer-api/global.json))
+- [.NET SDK 11.0.101](https://dotnet.microsoft.com/download) or a later feature band (see [global.json](andes-mailer-api/global.json))
 - [Node.js](https://nodejs.org/) and npm for the UI
 - SQL Server 2025 (a local `MSSQLSERVER` instance works)
 - [Docker](https://www.docker.com/), for Azurite locally and for the integration tests
