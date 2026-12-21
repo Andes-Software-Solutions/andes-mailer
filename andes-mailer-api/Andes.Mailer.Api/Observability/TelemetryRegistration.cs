@@ -17,6 +17,8 @@ namespace Andes.Mailer.Api.Observability;
 
 internal static class TelemetryRegistration
 {
+    private const string SuppressHostingTagsSwitch = "Microsoft.AspNetCore.Hosting.SuppressActivityOpenTelemetryData";
+
     #region Private methods
 
     private static string? ResolveConnectionString(IConfiguration configuration, ApplicationInsightsOptions options)
@@ -48,6 +50,10 @@ internal static class TelemetryRegistration
 
     public static IServiceCollection AddAndesMailerTelemetry(this IServiceCollection services, IConfiguration configuration)
     {
+        // Since .NET 11 the host itself tags every request trace, with the caller's IP address among the tags, and people are identified by
+        // Entra object id only. Off, the instrumentation the distro adds still tags the method, route, status, and URL.
+        AppContext.SetSwitch(SuppressHostingTagsSwitch, true);
+
         services.AddSingleton<IValidator<ApplicationInsightsOptions>, ApplicationInsightsOptionsValidator>();
         services.AddOptions<ApplicationInsightsOptions>()
             .Bind(configuration.GetSection(ApplicationInsightsOptions.SectionName))

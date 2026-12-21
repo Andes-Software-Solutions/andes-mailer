@@ -1,9 +1,9 @@
 # Andes Mailer
 
-[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![C#](https://img.shields.io/badge/C%23-14-239120?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
+[![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![C#](https://img.shields.io/badge/C%23-15-239120?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-Minimal_APIs-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis)
-[![EF Core](https://img.shields.io/badge/EF_Core-10.0-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
+[![EF Core](https://img.shields.io/badge/EF_Core-11.0-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
 [![SQL Server](https://img.shields.io/badge/SQL_Server-2025-CC2927?logo=microsoftsqlserver&logoColor=white)](https://learn.microsoft.com/sql/sql-server/)
 [![Azure Blob Storage](https://img.shields.io/badge/Azure-Blob_Storage-0078D4?logo=microsoftazure&logoColor=white)](https://learn.microsoft.com/azure/storage/blobs/)
 [![Microsoft Entra ID](https://img.shields.io/badge/Microsoft_Entra-ID-0078D4?logo=microsoft&logoColor=white)](https://learn.microsoft.com/entra/identity/)
@@ -39,7 +39,7 @@ Andes Mailer lets teams prepare email together and send it from a shared mailbox
 
 | Path | Holds |
 | --- | --- |
-| [andes-mailer-api/](andes-mailer-api/) | .NET 10 Minimal API solution (`Andes.Mailer.slnx`): Api, Service, Repository, Entity, Dto, and Common projects, plus unit and integration tests |
+| [andes-mailer-api/](andes-mailer-api/) | .NET 11 Minimal API solution (`Andes.Mailer.slnx`): Api, Service, Repository, Entity, Dto, and Common projects, plus unit and integration tests |
 | [andes-mailer-ui/](andes-mailer-ui/) | Angular 22 workspace with a feature-first `core` / `features` / `shared` layout and lint-enforced layer boundaries |
 | [docs/](docs/) | Developer documentation by topic |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)) |
@@ -47,7 +47,7 @@ Andes Mailer lets teams prepare email together and send it from a shared mailbox
 
 ## Prerequisites
 
-- [.NET SDK 10.0.403](https://dotnet.microsoft.com/download) or a later feature band (see [global.json](andes-mailer-api/global.json))
+- [.NET SDK 11.0.101](https://dotnet.microsoft.com/download) or a later feature band (see [global.json](andes-mailer-api/global.json))
 - [Node.js](https://nodejs.org/) and npm for the UI
 - SQL Server 2025 (a local `MSSQLSERVER` instance works)
 - [Docker](https://www.docker.com/), for Azurite locally and for the integration tests

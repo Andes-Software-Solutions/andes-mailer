@@ -46,7 +46,7 @@ After changing code, run the matching reviewer on the diff: `andes-csharp-code-r
 
 ## Layout
 
-`andes-mailer-api/` holds the .NET 10 Minimal API solution, `Andes.Mailer.slnx`, laid out per `dotnet-api-architecture`:
+`andes-mailer-api/` holds the .NET 11 Minimal API solution, `Andes.Mailer.slnx`, laid out per `dotnet-api-architecture`:
 
 | Path | Holds |
 | --- | --- |

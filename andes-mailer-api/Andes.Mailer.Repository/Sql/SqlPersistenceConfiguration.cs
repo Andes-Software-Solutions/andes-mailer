@@ -19,7 +19,7 @@ namespace Andes.Mailer.Repository.Sql;
 /// </summary>
 public static class SqlPersistenceConfiguration
 {
-    // UseSqlServer otherwise assumes level 150 (SQL Server 2019), which leaves the json type and 2025 SQL generation off.
+    // UseSqlServer otherwise assumes level 160 (SQL Server 2022), which leaves the json type and 2025 SQL generation off.
     private const int SqlServer2025CompatibilityLevel = 170;
 
     #region Public static methods
