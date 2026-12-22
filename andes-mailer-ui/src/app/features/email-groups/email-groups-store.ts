@@ -122,6 +122,15 @@ export const EmailGroupsStore = signalStore(
       }
     }
 
+    /**
+     * Loads the list again after a change. `reload()` does nothing while a request is in flight,
+     * and that response may predate the change; setting the value cancels it first.
+     */
+    function refresh(): void {
+      store._list.set(store.result());
+      store._list.reload();
+    }
+
     /** A 409 is also a taken name, which the person fixes in the form; only a new version is stale. */
     async function isStale(url: string, group: ContactGroup): Promise<boolean> {
       const fresh = await firstValueFrom(http.get<ContactGroup>(url)).catch(() => null);
@@ -139,11 +148,19 @@ export const EmailGroupsStore = signalStore(
         patchState(store, { search: '', _query: '', page: 1 });
       },
 
-      /** Ignores a page that does not exist: the pager's buttons stay focusable at either end. */
+      /**
+       * Ignores a page that does not exist: the pager's buttons stay focusable at either end. While
+       * the list loads, `result` may still count the previous search, so no page can be checked.
+       */
       goTo(page: number): void {
         const current = store.result();
 
-        if (current && page >= 1 && (page - 1) * current.pageSize < current.totalCount) {
+        if (
+          current &&
+          !store.loading() &&
+          page >= 1 &&
+          (page - 1) * current.pageSize < current.totalCount
+        ) {
           patchState(store, { page });
         }
       },
@@ -168,7 +185,7 @@ export const EmailGroupsStore = signalStore(
             http.post<ContactGroup>(`${store._url()}`, request),
             `${request.name} created with ${count} ${count === 1 ? 'person' : 'people'}`,
           );
-          store._list.reload();
+          refresh();
 
           return null;
         } catch (error) {
@@ -185,7 +202,7 @@ export const EmailGroupsStore = signalStore(
 
         try {
           await write(http.put<ContactGroup>(url, body), `${request.name} updated`);
-          store._list.reload();
+          refresh();
 
           return null;
         } catch (error) {
@@ -195,16 +212,16 @@ export const EmailGroupsStore = signalStore(
 
       /** Rejects with the failed response. */
       async remove(group: ContactGroupSummary): Promise<void> {
-        const page = store.page();
-        const emptiesPage = page > 1 && store.result()?.items.length === 1;
+        const shown = store.result();
 
         await write(http.delete<void>(`${store._url()}/${group.id}`), `${group.name} deleted`);
 
-        if (emptiesPage) {
-          patchState(store, { page: page - 1 });
-        } else {
-          store._list.reload();
-        }
+        // The deletion may have emptied the last page, whether it is on screen or still loading.
+        const lastPage = shown
+          ? Math.max(1, Math.ceil((shown.totalCount - 1) / shown.pageSize))
+          : 1;
+        patchState(store, { page: Math.min(store.page(), lastPage) });
+        refresh();
       },
     };
   }),

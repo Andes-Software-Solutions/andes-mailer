@@ -463,6 +463,147 @@ describe('Email groups', () => {
     backend.expectNone((r) => r.params.get('page') === '3');
   });
 
+  it('ignores the pager while a search loads, because it still counts the previous results', async () => {
+    start();
+    list().flush({ ...page, totalCount: 51 });
+    await fixture.whenStable();
+    click('Next');
+    list().flush({ ...page, page: 2, totalCount: 51 });
+    await fixture.whenStable();
+    type('input[type=search]', 'Board');
+    const search = await vi.waitFor(() => {
+      TestBed.tick();
+      return list();
+    });
+    click('Next');
+    backend.expectNone((r) => r.url === url);
+    expect(search.cancelled).toBe(false);
+    search.flush(page);
+    await fixture.whenStable();
+    expect(root.textContent).toContain('Board members');
+  });
+
+  it.each([
+    {
+      change: 'creating',
+      method: 'POST',
+      act: () => {
+        click('New group');
+        type('#group-name', 'Clients');
+        type('#group-address', 'one@example.org');
+        click('Create group');
+      },
+    },
+    {
+      change: 'updating',
+      method: 'PUT',
+      act: async () => {
+        click('Edit group');
+        backend.expectOne(`${url}/${summary.id}`).flush(detail);
+        await vi.waitFor(() => {
+          TestBed.tick();
+          expect(root.querySelector('#group-name')).not.toBeNull();
+        });
+        click('Save changes');
+      },
+    },
+    {
+      change: 'deleting',
+      method: 'DELETE',
+      act: () => {
+        click('Delete');
+        click('Delete group');
+      },
+    },
+  ])(
+    'loads the list again after $change while a page is still loading',
+    async ({ method, act }) => {
+      start();
+      list().flush({ ...page, totalCount: 51 });
+      await fixture.whenStable();
+      click('Next');
+      const outdated = list();
+      await act();
+      backend.expectOne((r) => r.method === method).flush(detail);
+      const refreshed = await vi.waitFor(() => {
+        TestBed.tick();
+        return list();
+      });
+      expect(outdated.cancelled).toBe(true);
+      expect(refreshed.request.params.get('page')).toBe('2');
+      refreshed.flush({ ...page, page: 2, totalCount: 51 });
+      await fixture.whenStable();
+      expect(root.querySelector('dialog')).toBeNull();
+    },
+  );
+
+  it('goes back one page when the last group shown is deleted while that page is loading', async () => {
+    start();
+    list().flush({ ...page, totalCount: 51 });
+    await fixture.whenStable();
+    click('Next');
+    list().flush({ ...page, page: 2, totalCount: 51 });
+    await fixture.whenStable();
+    click('Next');
+    list().flush({ ...page, page: 3, totalCount: 51 });
+    await fixture.whenStable();
+    click('Previous');
+    const outdated = list();
+    click('Delete');
+    click('Delete group');
+    backend.expectOne((r) => r.method === 'DELETE').flush(null);
+    const refreshed = await vi.waitFor(() => {
+      TestBed.tick();
+      return list();
+    });
+    expect(outdated.cancelled).toBe(true);
+    expect(refreshed.request.params.get('page')).toBe('2');
+    refreshed.flush({ ...page, page: 2, totalCount: 50 });
+    await fixture.whenStable();
+  });
+
+  it('does not load a last page that the deletion just emptied', async () => {
+    start();
+    list().flush({ ...page, totalCount: 51 });
+    await fixture.whenStable();
+    click('Next');
+    list().flush({ ...page, items: [summary, { ...summary, id: 'g2' }], page: 2, totalCount: 51 });
+    await fixture.whenStable();
+    click('Next');
+    list();
+    click('Delete');
+    click('Delete group');
+    backend.expectOne((r) => r.method === 'DELETE').flush(null);
+    const refreshed = await vi.waitFor(() => {
+      TestBed.tick();
+      return list();
+    });
+    expect(refreshed.request.params.get('page')).toBe('2');
+    refreshed.flush({ ...page, page: 2, totalCount: 50 });
+    await fixture.whenStable();
+  });
+
+  it('stays on the first page of a new search when the last group of an old page is deleted', async () => {
+    start();
+    list().flush({ ...page, page: 3, totalCount: 51 });
+    await fixture.whenStable();
+    type('input[type=search]', 'Board');
+    await vi.waitFor(() => {
+      TestBed.tick();
+      return list();
+    });
+    click('Delete');
+    click('Delete group');
+    backend.expectOne((r) => r.method === 'DELETE').flush(null);
+    const refreshed = await vi.waitFor(() => {
+      TestBed.tick();
+      return list();
+    });
+    expect(refreshed.request.params.get('page')).toBe('1');
+    refreshed.flush(page);
+    await fixture.whenStable();
+  });
+
   it('never shows one team the groups of another while loading', async () => {
     await render();
     TestBed.inject(SessionStore).selectTeam(hrTeam.id);
