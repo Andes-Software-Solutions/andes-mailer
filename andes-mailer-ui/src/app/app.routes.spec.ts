@@ -129,6 +129,23 @@ describe('routes', () => {
     expect(path()).toBe('/');
   });
 
+  it('opens email groups for a member with compose access', async () => {
+    const harness = await setup(signedInMsal());
+    seedSession(memberUser);
+    await harness.navigateByUrl('/email-groups', Shell);
+    expect(page(harness, 'app-email-groups')).not.toBeNull();
+    TestBed.inject(HttpTestingController)
+      .expectOne((req) => req.url.endsWith('/contact-groups'))
+      .flush({ items: [], page: 1, pageSize: 25, totalCount: 0 });
+  });
+
+  it('denies email groups without compose access', async () => {
+    const harness = await setup(signedInMsal());
+    seedSession({ ...memberUser, teams: [] });
+    await harness.navigateByUrl('/email-groups');
+    expect(path()).toBe('/');
+  });
+
   it('opens administration pages for an administrator', async () => {
     const harness = await setup(signedInMsal());
     seedSession(adminUser);

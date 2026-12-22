@@ -52,6 +52,8 @@ export class EmailAutocomplete implements FormValueControl<string> {
   readonly invalid = input(false);
   readonly touched = input(false);
   readonly touch = output<void>();
+  /** The suggestion the person chose, for a caller that needs its label too. */
+  readonly picked = output<EmailSuggestion>();
 
   readonly suggest = input.required<EmailSuggester>();
   readonly inputId = input.required<string>();
@@ -66,14 +68,25 @@ export class EmailAutocomplete implements FormValueControl<string> {
   protected readonly active = signal(-1);
   private readonly _query = signal('');
 
-  protected readonly state = toSignal(
+  private readonly _response = toSignal(
     toObservable(this._query).pipe(
       debounceTime(DEBOUNCE_MS),
       distinctUntilChanged(),
-      switchMap((query) => this.lookup(query)),
+      switchMap((query) => this.lookup(query).pipe(map((state) => ({ query, state })))),
     ),
-    { initialValue: { status: 'idle' } as SuggestState },
   );
+
+  /** Loading from the first keystroke, so the previous query's suggestions cannot be picked. */
+  protected readonly state = computed<SuggestState>(() => {
+    const query = this._query();
+    const response = this._response();
+
+    if (response?.query === query) {
+      return response.state;
+    }
+
+    return { status: query.length < MIN_QUERY_LENGTH ? 'idle' : 'loading' };
+  });
 
   protected readonly suggestions = computed(() => {
     const state = this.state();
@@ -145,6 +158,14 @@ export class EmailAutocomplete implements FormValueControl<string> {
     this.touch.emit();
   }
 
+  /** Replaces the text and drops the running lookup, for a caller that took what was typed. */
+  replaceText(text = ''): void {
+    this.value.set(text);
+    this._query.set('');
+    this.active.set(-1);
+    this.open.set(false);
+  }
+
   protected onPointer(event: MouseEvent): void {
     const option = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
 
@@ -164,6 +185,7 @@ export class EmailAutocomplete implements FormValueControl<string> {
     this._query.set('');
     this.active.set(-1);
     this.open.set(false);
+    this.picked.emit(suggestion);
   }
 
   private lookup(query: string): Observable<SuggestState> {

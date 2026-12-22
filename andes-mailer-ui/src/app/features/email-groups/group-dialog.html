@@ -1,0 +1,205 @@
+<app-modal-dialog
+  size="lg"
+  labelledBy="group-title"
+  [busy]="store.saving()"
+  (dismissed)="dismiss()"
+>
+  <div class="modal-header">
+    <h2 id="group-title" class="modal-title text-break flex-grow-1">{{ title() }}</h2>
+    <button
+      type="button"
+      class="btn btn-ghost btn-icon btn-sm"
+      aria-label="Close"
+      [disabled]="store.saving()"
+      (click)="dismiss()"
+    >
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+  @let group = store.group();
+  @let selected = selection();
+  @let members = model().members;
+  <div class="modal-body pt-0">
+    @if (store.groupLoading()) {
+      <p role="status">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading group…
+      </p>
+    } @else if (store.groupError(); as message) {
+      <div class="alert alert-danger" role="alert">
+        <span class="flex-grow-1">{{ message }}</span>
+        <button type="button" class="btn btn-outline btn-sm" (click)="reload()">Try again</button>
+      </div>
+    } @else if (group || creating()) {
+      @if (editing()) {
+        <form
+          id="group-form"
+          class="d-flex flex-column gap-3 mb-3"
+          novalidate
+          (submit)="save($event)"
+        >
+          <div>
+            <label class="form-label" for="group-name">Group name</label>
+            <input
+              class="form-control"
+              id="group-name"
+              [formField]="form.name"
+              aria-describedby="name-error"
+              [class.is-invalid]="form.name().touched() && form.name().invalid()"
+            />
+            @if (form.name().touched() && form.name().errors()[0]; as issue) {
+              <div id="name-error" role="alert" class="invalid-feedback d-block">
+                {{ issue.message }}
+              </div>
+            }
+          </div>
+          <div>
+            <label class="form-label" for="group-description"
+              >Description <span class="fw-normal text-body-secondary">(optional)</span></label
+            >
+            <textarea
+              id="group-description"
+              class="form-control"
+              rows="2"
+              [formField]="form.description"
+              aria-describedby="description-error"
+              [class.is-invalid]="form.description().invalid()"
+            ></textarea>
+            @if (form.description().errors()[0]; as issue) {
+              <div id="description-error" role="alert" class="invalid-feedback d-block">
+                {{ issue.message }}
+              </div>
+            }
+          </div>
+          <div>
+            <label class="form-label" for="group-address">Add people</label>
+            <div class="d-flex align-items-start gap-2">
+              <app-email-autocomplete
+                class="flex-grow-1"
+                inputId="group-address"
+                placeholder="Search people in Andes, or paste email addresses"
+                describedBy="group-hint group-feedback"
+                [suggest]="suggest"
+                [(value)]="address"
+                [disabled]="store.saving()"
+                (picked)="pick($event)"
+                (keydown.enter)="enter($event)"
+                (paste)="paste($event)"
+              />
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="!address().trim() || store.saving()"
+                (click)="add(address())"
+              >
+                Add
+              </button>
+            </div>
+            <div class="form-text" id="group-hint">
+              Paste addresses separated by commas or new lines. External addresses are welcome.
+            </div>
+            <div id="group-feedback" class="small text-break" aria-live="polite">
+              @if (feedback()) {
+                <div class="alert alert-warning mt-2 mb-0">{{ feedback() }}</div>
+              }
+              @if (form.members().touched() && form.members().errors()[0]; as issue) {
+                <p class="text-danger mb-0">{{ issue.message }}</p>
+              }
+            </div>
+          </div>
+        </form>
+      } @else if (group) {
+        @if (group.description) {
+          <p class="text-break">{{ group.description }}</p>
+        }
+        <p class="small text-body-secondary">
+          Last updated {{ group.dateModified ?? group.dateCreated | date: 'mediumDate' }}
+        </p>
+      }
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h3 class="fs-6 mb-0" aria-live="polite">
+          In this group · {{ members.length }} {{ members.length === 1 ? 'person' : 'people' }}
+        </h3>
+        @if (editing() && members.length) {
+          <button
+            class="btn btn-ghost btn-sm"
+            type="button"
+            [disabled]="store.saving()"
+            (click)="removeAll()"
+          >
+            Remove all
+          </button>
+        }
+      </div>
+      <ul class="list-group" aria-label="Group members">
+        @for (member of members; track member.address) {
+          <li class="list-group-item d-flex align-items-center gap-3">
+            <span class="avatar avatar-person" aria-hidden="true">{{
+              initials(member.displayName || member.address)
+            }}</span>
+            <div class="text-break flex-grow-1">
+              @if (member.displayName) {
+                <div class="fw-semibold">{{ member.displayName }}</div>
+              }
+              <div class="small text-body-secondary">{{ member.address }}</div>
+              @if (failure()?.memberErrors?.get(member.address); as issue) {
+                <div class="small text-danger-emphasis" role="alert">{{ issue }}</div>
+              }
+            </div>
+            @if (editing()) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-icon btn-remove"
+                [attr.aria-label]="'Remove ' + member.address"
+                [disabled]="store.saving()"
+                (click)="removeMember(member.address)"
+              >
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            }
+          </li>
+        } @empty {
+          <li class="list-group-item text-body-secondary">Add up to {{ limit }} people.</li>
+        }
+      </ul>
+    }
+  </div>
+  <div class="modal-footer">
+    @if (failure(); as problem) {
+      <div role="alert" class="alert alert-danger w-100">
+        <span class="flex-grow-1">{{ problem.message }}</span>
+        @if (problem.stale) {
+          <button type="button" class="btn btn-outline btn-sm" (click)="reload()">
+            Reload group
+          </button>
+        }
+      </div>
+    }
+    @if (editing() && selected.mode === 'edit' && group && !store.groupLoading()) {
+      <button
+        type="button"
+        class="btn btn-ghost text-danger-emphasis me-auto"
+        [disabled]="store.saving()"
+        (click)="remove.emit(selected.group)"
+      >
+        <i class="bi bi-trash3" aria-hidden="true"></i> Delete group
+      </button>
+    }
+    <button type="button" class="btn btn-outline" [disabled]="store.saving()" (click)="dismiss()">
+      {{ editing() ? 'Cancel' : 'Close' }}
+    </button>
+    @if (!store.groupLoading() && (group || creating())) {
+      @if (editing()) {
+        <button type="submit" form="group-form" class="btn btn-primary" [disabled]="store.saving()">
+          @if (store.saving()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          }
+          {{ creating() ? 'Create group' : 'Save changes' }}
+        </button>
+      } @else if (store.canManage() && selected.mode !== 'new') {
+        <button type="button" class="btn btn-primary" (click)="edit(selected.group)">
+          Edit group
+        </button>
+      }
+    }
+  </div>
+</app-modal-dialog>

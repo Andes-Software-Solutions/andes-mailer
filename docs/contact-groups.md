@@ -1,12 +1,52 @@
 # Contact groups
 
-Teams write to the same people again and again: the board, a department, a list of partners. Without a shared list, each member retypes the addresses, and a new distribution list in the directory means an IT ticket. A contact group is a named list of addresses that a team keeps in the app, so a team administrator maintains it and any member adds it to an email in one step. This page covers the data model, the `/api/teams/{teamId}/contact-groups` endpoints, how a group's addresses reach an email, how changes are tracked, and the migration that adds groups. For the drafts a group feeds, see [Emails and attachments](emails-and-attachments.md). For teams, see [Teams](teams.md). For who may do what, see [Users and permissions](users-and-permissions.md). For how tokens are issued and validated, see [Authentication](authentication.md).
+Teams write to the same people again and again: the board, a department, a list of partners. Without a shared list, each member retypes the addresses, and a new distribution list in the directory means an IT ticket. A contact group is a named list of addresses that a team keeps in the app. Team members can view the list in **Email groups**, and team administrators can maintain it there. This guide covers the page and the `/api/teams/{teamId}/contact-groups` endpoints. For the drafts a group feeds, see [Emails and attachments](emails-and-attachments.md). For teams, see [Teams](teams.md). For who may do what, see [Users and permissions](users-and-permissions.md). For how tokens are issued and validated, see [Authentication](authentication.md).
+
+## Find and manage email groups
+
+Choose a team, then open **Email groups** (`/email-groups`). Every member of the team can find a group there and see who is in it. Creating, editing, and deleting need `ManageTeamContactGroups` (see [Permissions](#permissions)), so only team administrators and global administrators see those actions.
+
+### Find a group
+
+Type in **Search groups** to filter by name. Groups are ordered by name, 25 per page; use **Previous** and **Next** to move between pages. Select a group name to see its addresses.
+
+| Column | Shows |
+| --- | --- |
+| **Group** | The name and description. |
+| **People** | The initials of the first three members, and the member count. |
+| **Created by** | Who created the group, even if that user has since been deactivated. |
+| **Last updated** | The date of the last change, or the creation date if the group never changed. |
+
+On tablets (below 992 px), **Created by** moves to a row that you expand with the arrow button. On phones (below 768 px), each group is a card, which does not show the creator.
+
+### Create or edit a group
+
+1. Select **New group**. To change a group, choose **Edit group** from its actions menu, or open it and select **Edit group**.
+2. Enter a name and, optionally, a description.
+3. Under **Add people**, do any of these:
+   - Type a name or address, then select a directory suggestion.
+   - Type an address, then press Enter or select **Add**.
+   - Paste several addresses separated by commas, semicolons, or line breaks.
+4. Select **Create group** or **Save changes**.
+
+A group holds 1 to 500 addresses, including external ones, and duplicates are skipped. An address that cannot be added, because it is malformed or over the limit of 500, stays in the field with a message. You cannot save until you correct or clear it. The page does not accept quoted local parts (`"ana"@example.com`) or IP-literal domains (`ana@[192.0.2.1]`), although the API's [address rule](#create-a-group) is looser and may.
+
+If you close the dialog, leave the page, or switch team with unsaved changes, the page asks before discarding them.
+
+### When a save is refused
+
+- **Someone else saved the group while you were editing it.** The page reads the group again and, because its version changed, offers **Reload group**. Reloading discards your edits after you confirm, so apply them again to the latest version.
+- **Another group has the name.** Your edits stay. Change the name and save again; the page offers no reload, because there is nothing newer to load.
+
+### Delete a group
+
+Choose **Delete** from a group's actions menu, or **Delete group** while editing it, then confirm. The group is removed for everyone in the team. People in the directory and recipients of existing emails do not change. You cannot undo the deletion.
 
 ## How it fits together
 
 - A **contact group** belongs to a [team](teams.md). It holds a name, an optional description, and 1 to 500 addresses, listed in the order you entered them.
 - A **member** is a plain email address. It can belong to someone in the directory or to anyone outside it. For directory accounts, the API also stores the Entra object id and the display name, so a client can show names without a second lookup.
-- **Reading** groups is open to every member of the team. **Creating, changing, and deactivating** them needs the new `ManageTeamContactGroups` permission, which a `TeamAdministrator` holds and a `TeamMember` does not. A global `Administrator` holds it in every team.
+- **Reading** groups is open to every member of the team. **Creating, changing, and deactivating** them needs the `ManageTeamContactGroups` permission, which a `TeamAdministrator` holds and a `TeamMember` does not. A global `Administrator` holds it in every team.
 - Adding a group to an email **copies its addresses** into the email's recipients. The email does not point back to the group, so later changes to the group never reach a draft that already has them. See [Use a group in an email](#use-a-group-in-an-email).
 - Every change is recorded: who created and deactivated a group, and who added and removed each address, with the dates. See [Audit trail](#audit-trail).
 
@@ -14,7 +54,6 @@ Teams write to the same people again and again: the board, a department, a list 
 
 These are not built, and the API makes no provision for them:
 
-- The UI: there are no contact group screens yet.
 - A server-side "add this group to the email" route. The client expands the group; see [Use a group in an email](#use-a-group-in-an-email).
 - Groups inside groups, and groups shared across teams.
 - Reactivating a deactivated group.
@@ -61,7 +100,7 @@ The limits are in `ContactGroupLimits` (`Andes.Mailer.Common/Constants/ContactGr
 | List and read groups | `ComposeTeamEmails` |
 | Create, replace, and deactivate a group | `ManageTeamContactGroups` |
 
-`ManageTeamContactGroups` (15) is described as "Creates, changes, and deactivates a team's contact groups". `TeamAdministrator` and the global `Administrator` hold it; `TeamMember` does not. Reading needs only `ComposeTeamEmails`, which both team roles hold, because every member adds groups to emails. The grants are in [Users and permissions](users-and-permissions.md#roles-and-permissions).
+`ManageTeamContactGroups` (15) is described as "Creates, changes, and deactivates a team's contact groups". `TeamAdministrator` and the global `Administrator` hold it; `TeamMember` does not. Both team roles hold `ComposeTeamEmails`, so any team member can view the address list. The grants are in [Users and permissions](users-and-permissions.md#roles-and-permissions).
 
 All five routes run the team check first (see [How team access is checked](teams.md#how-team-access-is-checked)). The consequences:
 
@@ -112,12 +151,21 @@ GET /api/teams/0199fa10-3c4d-7e21-b6a0-9d8c7b6a5f40/contact-groups?search=board&
 | `page` | 1 | 1 to 21474836 |
 | `pageSize` | 25 | 1 to 100 |
 
-Groups are ordered by name, with ties broken by id. The response is the same wrapper as [`GET /api/users`](users-and-permissions.md#list-users), and each item omits the members:
+Groups are ordered by name, with ties broken by id. The response is the same wrapper as [`GET /api/users`](users-and-permissions.md#list-users). Each item summarizes a group and names only its first few members:
 
 ```json
 {
   "items": [
-    { "id": "0199fc10-7a21-7e4b-9c3d-2f1a0b9c8d70", "name": "Board", "description": "Quarterly board mailing", "memberCount": 2 }
+    {
+      "id": "0199fc10-7a21-7e4b-9c3d-2f1a0b9c8d70",
+      "name": "Board",
+      "description": "Quarterly board mailing",
+      "memberCount": 2,
+      "memberPreview": ["Ana Rojas", "auditor@outside.example"],
+      "createdByName": "Luis Perez",
+      "dateCreated": "2026-11-18T23:20:00+00:00",
+      "dateModified": null
+    }
   ],
   "page": 1,
   "pageSize": 25,
@@ -125,7 +173,15 @@ Groups are ordered by name, with ties broken by id. The response is the same wra
 }
 ```
 
-A page past the end returns an empty `items` array. Read one group with `GET .../contact-groups/{groupId}` to get its members.
+| Item property | Value |
+| --- | --- |
+| `memberCount` | The number of active members. |
+| `memberPreview` | The first three active members, in the order entered: the display name, or the address for someone outside the directory. |
+| `createdByName` | The full name of the user who created the group, still returned after that user is deactivated. |
+| `dateCreated` | When the group was created. |
+| `dateModified` | When the group last changed, or null if it never has. |
+
+A page past the end returns an empty `items` array. Read one group with `GET .../contact-groups/{groupId}` to get all its members and its `version`.
 
 ### Create a group
 
@@ -190,7 +246,7 @@ Adding back an address that was removed creates a **new row**; the old one stays
 
 ## Use a group in an email
 
-There is no route that adds a group to an email. The client does it, so the compose screen shows the addresses before anyone sends. To add a group:
+A client can copy a group's addresses into a draft using the API. The UI cannot do this yet, because Compose is not built.
 
 1. `GET /api/teams/{teamId}/contact-groups/{groupId}`.
 2. Add each `members[].address` to the email's `recipients` under the header the user picked (`To`, `Cc`, or `Bcc`).
@@ -231,8 +287,8 @@ Existing role holders get the permission through their role; nobody needs a new 
 
 ## Known limitations
 
-- **No UI.** The UI has no screens for contact groups yet.
 - **Member names do not refresh.** A member's `userId` and `displayName` are set when the address is added, and an address that stays in the group across `PUT` requests keeps them. An address that had no account when you added it keeps `userId` null until you remove it and add it again.
-- **No reactivation.** A deactivated group cannot come back; create a new one.
+- **No reactivation or undo.** A deleted (deactivated) group cannot come back; create a new one.
+- **No group picker while composing.** Compose is not built, so the UI cannot add a group to an email.
 - **Expanding is the client's job.** A group is not a live reference: an email keeps the addresses it took.
 - **Graph failures return 500.** A Graph outage, a missing consent, or a bad credential surfaces as a 500 from `POST` and `PUT`, not a specific error.

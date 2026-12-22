@@ -65,7 +65,7 @@ After changing code, run the matching reviewer on the diff: `andes-csharp-code-r
 | Path | Holds |
 | --- | --- |
 | `src/app/core/` | App-wide singletons by topic: `api/` wire DTOs and the `idempotency/` interceptor and key helpers, `auth/` MSAL sign-in, session store, guards, and the permission directive, `config/` runtime config, `feedback/` toasts, `layout/` the signed-in shell and the sign-in splash, `navigation/` route paths and nav items, `theme/` light and dark |
-| `src/app/features/` | One folder per feature; `home/` is the landing page, lazy under the lazy shell, `auth/` holds the login-failed and no-access pages, `coming-soon/` holds the placeholder for pages not built yet, `team-members/`, `team-settings/`, and `teams/` are the team screens |
+| `src/app/features/` | One folder per feature; `home/` is the landing page, lazy under the lazy shell, `auth/` holds the login-failed and no-access pages, `coming-soon/` holds the placeholder for pages not built yet, `email-groups/` (team contact groups), `team-members/`, `team-settings/`, and `teams/` are the team screens |
 | `src/app/shared/` | Reusable pieces with no business logic: `dialog/` (native `<dialog>` modals), `email-autocomplete/` (the directory-suggesting email field), `forms/` (the unsaved-changes guard and the `UnsavedChanges` service), `layout/` (media-query signals), `rich-text/` (the TipTap editor), `team-avatar/` |
 | `src/testing/` | Fakes, fixtures, shared test providers |
 | `src/styles.scss` | Bootstrap compiled from Sass with the Andes palette, light and dark |

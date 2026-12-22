@@ -1,0 +1,26 @@
+.search {
+  flex: 1 1 11rem;
+  max-width: 24rem;
+}
+
+.group-name {
+  padding: 0;
+  min-height: 1.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--bs-body-color);
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary-text-emphasis);
+    text-decoration: underline;
+  }
+}
+
+.sk:not(.avatar) {
+  width: 4rem;
+  height: 0.875rem;
+}

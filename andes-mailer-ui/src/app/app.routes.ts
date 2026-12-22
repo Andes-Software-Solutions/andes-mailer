@@ -14,6 +14,8 @@ type PageLoader = () => Promise<Type<unknown>>;
 
 /** The built pages; every other nav item opens the coming-soon placeholder until its feature lands. */
 const pages: Readonly<Partial<Record<string, PageLoader>>> = {
+  [routePaths.emailGroups]: () =>
+    import('@features/email-groups/email-groups').then((m) => m.EmailGroups),
   [routePaths.teamMembers]: () =>
     import('@features/team-members/team-members').then((m) => m.TeamMembers),
   [routePaths.teamSettings]: () =>
@@ -29,7 +31,10 @@ function page(path: string, label: string, permissions?: readonly Permission[]):
     title: `${label} — Andes Mailer`,
     data,
     canActivate: permissions ? [permissionGuard(permissions)] : [],
-    canDeactivate: path === routePaths.teamSettings ? [unsavedChangesGuard] : [],
+    canDeactivate:
+      path === routePaths.teamSettings || path === routePaths.emailGroups
+        ? [unsavedChangesGuard]
+        : [],
     loadComponent:
       pages[path] ?? (() => import('@features/coming-soon/coming-soon').then((m) => m.ComingSoon)),
   };
