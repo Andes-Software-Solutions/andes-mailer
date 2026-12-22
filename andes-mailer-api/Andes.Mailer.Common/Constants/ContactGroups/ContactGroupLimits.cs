@@ -26,6 +26,11 @@ public static class ContactGroupLimits
     public const int MembersMaxCount = EmailLimits.RecipientsMaxCount;
 
     /// <summary>
+    /// The number of members a group list names for each group.
+    /// </summary>
+    public const int MemberPreviewCount = 3;
+
+    /// <summary>
     /// The maximum length of a member's address; the same as an email recipient's, since members become recipients.
     /// </summary>
     public const int AddressMaxLength = EmailRecipientLimits.AddressMaxLength;

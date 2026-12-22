@@ -1,7 +1,7 @@
-<!-- andes:begin v1.16.1 -->
+<!-- andes:begin v1.18.1 -->
 # Andes engineering standards
 
-Shared by Claude Code and GitHub Copilot. The `andes-init` skill manages this block and replaces it on refresh — put project-specific instructions after the `andes:end` marker (`andes-init` scaffolds those sections on first install).
+Shared by Claude Code, GitHub Copilot, and Codex. The `andes-init` skill replaces this block on refresh; put project-specific instructions after the `andes:end` marker. On Codex, this file explicitly asks you to spawn the agents named below by `agent_type`, with `fork_turns: none` and a self-contained task; if one is missing, suggest `andes-init`.
 
 ## Communication & comments
 
@@ -10,7 +10,7 @@ Shared by Claude Code and GitHub Copilot. The `andes-init` skill manages this bl
 
 ## Load the standards before you edit
 
-Detailed standards live in skills that load on demand. Load the matching skill before writing or reviewing code:
+Load the matching skill before writing or reviewing code:
 
 | Working on | Load |
 | --- | --- |
@@ -22,7 +22,7 @@ Detailed standards live in skills that load on demand. Load the matching skill b
 | `.github/workflows/*.yml`, `action.yml` | `github-actions-hardening`, plus `github-actions-efficiency` / `github-actions-runtime-upgrade-conventions` when relevant |
 | Microsoft Agent Framework | `microsoft-agent-framework` |
 
-Ground version-specific answers in the MCP servers when they are installed — `microsoft-learn` (.NET, Azure, other Microsoft docs; ships with `andes-core`), `angular-cli` (Angular), `context7` (any other library; ships with `andes-core`), `terraform` (providers, modules) — instead of memory.
+Ground version-specific answers in the installed MCP servers — `microsoft-learn` (.NET, Azure, other Microsoft docs; ships with `andes-core`), `angular-cli` (Angular), `context7` (any other library; ships with `andes-core`), `terraform` (providers, modules) — instead of memory.
 
 ## Review loop
 
@@ -35,8 +35,8 @@ After changing code, run the matching reviewer on the diff: `andes-csharp-code-r
 
 ## Docs, changelog & requirements
 
-- `andes-se-technical-writer` owns `docs/` and the root `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)): one reader-facing entry per PR under `## [Unreleased]` in the matching subsection. Routine cleanups with no behavior change still get a one-line entry.
-- To write a PRD, spec a feature, or break it into epics and user stories, delegate to `andes-prd-generator` (writes `docs/prd/`). If its report starts `PRD-STATUS: NEEDS-INPUT`, show its questions to the user verbatim and re-invoke it with the answers. It creates GitHub issues only after the user explicitly approves. PRDs and the implementation plans under `docs/plans/` get no changelog entry; plans reference story IDs (`US-xxx`). Plans are working files for following the implementation: never commit `docs/plans/`; keep it in `.gitignore`.
+- `andes-se-technical-writer` owns `docs/` and the root `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)): one reader-facing entry per PR under `## [Unreleased]` in the matching subsection. Cleanups with no behavior change still get a one-line entry.
+- To write a PRD, spec a feature, or break it into epics and user stories, delegate to `andes-prd-generator` (writes `docs/prd/`). If its report starts `PRD-STATUS: NEEDS-INPUT`, show its questions to the user verbatim and re-invoke it with the answers. It creates GitHub issues only after the user explicitly approves. PRDs and the implementation plans under `docs/plans/` get no changelog entry; plans reference story IDs (`US-xxx`). Plans are working files: never commit `docs/plans/`; keep it in `.gitignore`.
 - When `andes-azure-devops` is installed, delegate creating, updating, or removing Azure DevOps epics, features, and stories (including from a PRD) to `andes-ado-backlog-manager`. It previews every change and always asks who to assign and which iteration; if its report starts `ADO-STATUS: NEEDS-INPUT` or `ADO-STATUS: NEEDS-SETUP`, show it to the user verbatim and re-invoke it with the answers and the user's explicit approval.
 <!-- andes:end -->
 
@@ -65,7 +65,7 @@ After changing code, run the matching reviewer on the diff: `andes-csharp-code-r
 | Path | Holds |
 | --- | --- |
 | `src/app/core/` | App-wide singletons by topic: `api/` wire DTOs and the `idempotency/` interceptor and key helpers, `auth/` MSAL sign-in, session store, guards, and the permission directive, `config/` runtime config, `feedback/` toasts, `layout/` the signed-in shell and the sign-in splash, `navigation/` route paths and nav items, `theme/` light and dark |
-| `src/app/features/` | One folder per feature; `home/` is the landing page, lazy under the lazy shell, `auth/` holds the login-failed and no-access pages, `coming-soon/` holds the placeholder for pages not built yet, `team-members/`, `team-settings/`, and `teams/` are the team screens |
+| `src/app/features/` | One folder per feature; `home/` is the landing page, lazy under the lazy shell, `auth/` holds the login-failed and no-access pages, `coming-soon/` holds the placeholder for pages not built yet, `email-groups/` (team contact groups), `team-members/`, `team-settings/`, and `teams/` are the team screens |
 | `src/app/shared/` | Reusable pieces with no business logic: `dialog/` (native `<dialog>` modals), `email-autocomplete/` (the directory-suggesting email field), `forms/` (the unsaved-changes guard and the `UnsavedChanges` service), `layout/` (media-query signals), `rich-text/` (the TipTap editor), `team-avatar/` |
 | `src/testing/` | Fakes, fixtures, shared test providers |
 | `src/styles.scss` | Bootstrap compiled from Sass with the Andes palette, light and dark |

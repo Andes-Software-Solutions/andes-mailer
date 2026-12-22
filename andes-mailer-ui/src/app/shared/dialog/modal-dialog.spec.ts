@@ -101,12 +101,13 @@ describe('ModalDialog', () => {
     expect(fixture.componentInstance.dismissals).toBe(0);
   });
 
-  it('asks to close once when the browser forces an unlocked dialog closed', async () => {
+  it('asks to close once when the browser forces it closed, and stays open if refused', async () => {
     const dialog = await show();
 
     forceClose(dialog);
 
     expect(fixture.componentInstance.dismissals).toBe(1);
+    expect(dialog.open || dialog.hasAttribute('open')).toBe(true);
   });
 
   it('gives focus back to what opened it', async () => {

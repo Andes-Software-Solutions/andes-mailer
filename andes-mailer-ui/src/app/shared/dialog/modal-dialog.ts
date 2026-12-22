@@ -111,9 +111,10 @@ export class ModalDialog {
 
   // Only a close the browser forced reaches this: teardown removes the listener before closing.
   private onClose(dialog: HTMLDialogElement): void {
-    if (this.locked() || this.busy()) {
-      show(dialog);
-    } else {
+    // Shown again before asking, because the parent may refuse, to keep unsaved edits for example.
+    show(dialog);
+
+    if (!this.locked() && !this.busy()) {
       this.dismissed.emit();
     }
   }

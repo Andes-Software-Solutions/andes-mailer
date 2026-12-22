@@ -1,9 +1,9 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormField, form, readonly } from '@angular/forms/signals';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { EmailAutocomplete, EmailSuggester } from './email-autocomplete';
+import { EmailAutocomplete, EmailSuggester, EmailSuggestion } from './email-autocomplete';
 
 const suggestions = [
   { email: 'press@example.com', label: 'Press Office' },
@@ -13,7 +13,12 @@ const suggestions = [
 @Component({
   imports: [EmailAutocomplete, FormField],
   template: `
-    <app-email-autocomplete inputId="mailbox" [suggest]="suggest()" [formField]="form.mailbox" />
+    <app-email-autocomplete
+      inputId="mailbox"
+      [suggest]="suggest()"
+      [formField]="form.mailbox"
+      (picked)="picked($event)"
+    />
   `,
 })
 class Host {
@@ -22,6 +27,8 @@ class Host {
   readonly form = form(this.model, (path) => readonly(path.mailbox, () => this.frozen()));
   readonly lookups = vi.fn<EmailSuggester>(() => of(suggestions));
   readonly suggest = signal<EmailSuggester>(this.lookups);
+  readonly picked = vi.fn<(suggestion: EmailSuggestion) => void>();
+  readonly field = viewChild.required(EmailAutocomplete);
 }
 
 describe('EmailAutocomplete', () => {
@@ -71,6 +78,43 @@ describe('EmailAutocomplete', () => {
     await type('pre');
 
     expect(fixture.componentInstance.model().mailbox).toBe('pre');
+  });
+
+  it('cannot select an earlier result while the new query is debouncing', async () => {
+    await type('pre');
+    field().value = 'another';
+    field().dispatchEvent(new Event('input'));
+    await press('ArrowDown');
+    await press('Enter');
+    expect(options()).toHaveLength(0);
+    expect(field().value).toBe('another');
+  });
+
+  it('stays open while the next query waits, so the list does not flicker', async () => {
+    await type('pre');
+    field().value = 'pres';
+    field().dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(field().getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain('Searching');
+  });
+
+  it('reports the whole suggestion that was picked', async () => {
+    await type('pre');
+    await press('ArrowDown');
+    await press('Enter');
+
+    expect(fixture.componentInstance.picked).toHaveBeenCalledExactlyOnceWith(suggestions[0]);
+  });
+
+  it('replaces the text and closes the list when its text is replaced', async () => {
+    await type('pre');
+    fixture.componentInstance.field().replaceText('left over');
+    await fixture.whenStable();
+
+    expect(field().value).toBe('left over');
+    expect(field().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('picks a suggestion with the arrow keys and Enter', async () => {

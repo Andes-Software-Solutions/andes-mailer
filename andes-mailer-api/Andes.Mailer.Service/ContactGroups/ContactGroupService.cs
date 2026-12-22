@@ -3,6 +3,7 @@ using Andes.Mailer.Dto.Actions.ContactGroups;
 using Andes.Mailer.Dto.ContactGroups;
 using Andes.Mailer.Dto.Pagination;
 using Andes.Mailer.Entity.ContactGroups;
+using Andes.Mailer.Entity.Users;
 using Andes.Mailer.Repository.Sql.DbContexts;
 using Andes.Mailer.Service.Exceptions;
 using Andes.Mailer.Service.Users;
@@ -22,7 +23,7 @@ public interface IContactGroupService
     /// <param name="teamId">The team's id.</param>
     /// <param name="action">The page to return, and optional text the names must contain.</param>
     /// <param name="cancellationToken">A token that cancels the query.</param>
-    /// <returns>The page, with each group's member count.</returns>
+    /// <returns>The page, with each group's creator, member count, and first members.</returns>
     Task<PaginatedResponseDto<ContactGroupSummaryDto>> ListAsync(Guid teamId, ListContactGroupsActionDto action, CancellationToken cancellationToken);
 
     /// <summary>
@@ -99,13 +100,41 @@ public sealed class ContactGroupService(AndesMailerDbContext ctx, IDirectoryUser
         }
 
         var total = await groups.CountAsync(cancellationToken);
-        var items = await groups
+        var rows = await groups
             .OrderBy(g => g.Name)
             .ThenBy(g => g.Id)
             .Skip((action.Page - 1) * action.PageSize)
             .Take(action.PageSize)
-            .Select(ContactGroupMapper.MapToContactGroupSummaryDtoExpression)
+            .Select(g => new
+            {
+                g.Id,
+                g.Name,
+                g.Description,
+                MemberCount = g.Members.Count,
+                MemberPreview = g.Members
+                    .OrderBy(m => m.Position)
+                    .Take(ContactGroupLimits.MemberPreviewCount)
+                    .Select(m => m.DisplayName ?? m.Address)
+                    .ToList(),
+                g.CreatedById,
+                g.DateCreated,
+                g.DateModified,
+            })
             .ToListAsync(cancellationToken);
+
+        var creators = await GetUserNamesIncludingDeactivatedAsync([.. rows.Select(r => r.CreatedById).Distinct()], cancellationToken);
+        List<ContactGroupSummaryDto> items =
+        [
+            .. rows.Select(r => new ContactGroupSummaryDto(
+                r.Id,
+                r.Name,
+                r.Description,
+                r.MemberCount,
+                r.MemberPreview,
+                creators[r.CreatedById],
+                r.DateCreated,
+                r.DateModified)),
+        ];
 
         return new PaginatedResponseDto<ContactGroupSummaryDto>(items, action.Page, action.PageSize, total);
     }
@@ -180,6 +209,15 @@ public sealed class ContactGroupService(AndesMailerDbContext ctx, IDirectoryUser
     }
 
     #region Private methods
+
+    // A query of its own, because ignoring the deactivation filter applies to a whole query: joined to the groups, it would either
+    // drop those of a deactivated creator or bring back deactivated groups.
+    private Task<Dictionary<Guid, string>> GetUserNamesIncludingDeactivatedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => _ctx.Users
+        .AsNoTracking()
+        .IgnoreQueryFilters(["Deactivation"])
+        .Where(u => ids.Contains(u.Id))
+        .Select(u => new { u.Id, FullName = User.ComposeFullName(u.FirstName, u.LastName) })
+        .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
 
     private static string? NormalizeDescription(string? description) =>
         string.IsNullOrWhiteSpace(description) ? null : description.Trim();

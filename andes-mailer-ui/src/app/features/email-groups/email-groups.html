@@ -1,0 +1,263 @@
+@let result = store.result();
+<div class="page-head">
+  <div class="ph-title">
+    <h1 class="d-flex align-items-center gap-2 mb-1">
+      Email groups
+      @if (result) {
+        <span class="badge rounded-pill badge-neutral fs-6">{{ result.totalCount }}</span>
+      }
+    </h1>
+    @if (store.team(); as team) {
+      <p class="mb-0 text-body-secondary">Recipient lists made by {{ team.name }}.</p>
+    }
+  </div>
+  @if (store.team()) {
+    <div class="filters flex-grow-1 justify-content-end">
+      <label class="input-icon search">
+        <span class="visually-hidden">Search groups</span>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input
+          type="search"
+          class="form-control"
+          placeholder="Search groups"
+          maxlength="100"
+          [value]="store.search()"
+          (input)="onSearch($event)"
+        />
+      </label>
+      @if (store.canManage()) {
+        <button type="button" class="btn btn-primary" (click)="store.select({ mode: 'new' })">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> New group
+        </button>
+      }
+    </div>
+  }
+</div>
+
+@if (!store.team()) {
+  <app-empty-state
+    icon="people"
+    title="No team selected"
+    text="Choose a team to see its email groups."
+  />
+} @else if (store.loadError(); as error) {
+  <div class="alert alert-danger" role="alert">
+    <span class="flex-grow-1">{{ error }}</span>
+    <button class="btn btn-outline btn-sm" type="button" (click)="store.reload()">Try again</button>
+  </div>
+} @else if (!result || (store.loading() && result.items.length === 0)) {
+  <section class="card" aria-busy="true" aria-label="Loading email groups">
+    @for (row of [1, 2, 3, 4, 5]; track row) {
+      <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+        <span class="sk avatar"></span><span class="sk w-25"></span><span class="sk ms-auto"></span>
+      </div>
+    }
+  </section>
+} @else {
+  @if (result.items.length === 0) {
+    <section class="card">
+      @if (store.filtered() || result.page > 1) {
+        <app-empty-state icon="search" title="No groups found" text="Try another group name.">
+          <button type="button" class="btn btn-outline" (click)="store.clearSearch()">
+            Show all groups
+          </button>
+        </app-empty-state>
+      } @else {
+        <app-empty-state
+          icon="person-lines-fill"
+          title="No email groups yet"
+          [text]="
+            store.canManage()
+              ? 'Create a group for people you email together often, like Marketing.'
+              : 'Groups your team administrators create will appear here.'
+          "
+        >
+          @if (store.canManage()) {
+            <button type="button" class="btn btn-primary" (click)="store.select({ mode: 'new' })">
+              New group
+            </button>
+          }
+        </app-empty-state>
+      }
+    </section>
+  } @else if (phone()) {
+    <ul
+      class="list-gap list-unstyled mb-0"
+      aria-label="Email groups"
+      [attr.aria-busy]="store.loading() || null"
+    >
+      @for (group of result.items; track group.id) {
+        <li class="mcard">
+          <div class="d-flex gap-3 align-items-start">
+            <span class="avatar avatar-team" aria-hidden="true"
+              ><i class="bi bi-person-lines-fill"></i
+            ></span>
+            <div class="flex-grow-1 text-break">
+              <button
+                type="button"
+                class="group-name"
+                (click)="store.select({ mode: 'view', group })"
+              >
+                {{ group.name }}
+              </button>
+              @if (group.description) {
+                <p class="small text-body-secondary mb-0">{{ group.description }}</p>
+              }
+            </div>
+            @if (store.canManage()) {
+              <app-group-actions
+                [name]="group.name"
+                (edit)="store.select({ mode: 'edit', group })"
+                (remove)="askDelete(group)"
+              />
+            }
+          </div>
+          <div class="d-flex align-items-center justify-content-between gap-3 small">
+            <app-group-people [group]="group" />
+            <span class="text-body-secondary"
+              >Updated {{ group.dateModified ?? group.dateCreated | date: 'mediumDate' }}</span
+            >
+          </div>
+        </li>
+      }
+    </ul>
+  } @else {
+    <section class="card">
+      <div class="tbl-wrap">
+        <table class="tbl" aria-label="Email groups" [attr.aria-busy]="store.loading() || null">
+          <thead>
+            <tr>
+              <th scope="col">Group</th>
+              <th scope="col">People</th>
+              @if (!tablet()) {
+                <th scope="col">Created by</th>
+              }
+              <th scope="col">Last updated</th>
+              @if (store.canManage()) {
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              }
+              @if (tablet()) {
+                <th scope="col"><span class="visually-hidden">Details</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (group of result.items; track group.id) {
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="avatar avatar-team" aria-hidden="true"
+                      ><i class="bi bi-person-lines-fill"></i
+                    ></span>
+                    <div class="text-break">
+                      <button
+                        type="button"
+                        class="group-name"
+                        (click)="store.select({ mode: 'view', group })"
+                      >
+                        {{ group.name }}
+                      </button>
+                      @if (group.description) {
+                        <div class="small text-body-secondary">{{ group.description }}</div>
+                      }
+                    </div>
+                  </div>
+                </td>
+                <td><app-group-people [group]="group" /></td>
+                @if (!tablet()) {
+                  <td>{{ group.createdByName }}</td>
+                }
+                <td class="text-body-secondary text-nowrap">
+                  {{ group.dateModified ?? group.dateCreated | date: 'mediumDate' }}
+                </td>
+                @if (store.canManage()) {
+                  <td class="text-end">
+                    <app-group-actions
+                      [name]="group.name"
+                      (edit)="store.select({ mode: 'edit', group })"
+                      (remove)="askDelete(group)"
+                    />
+                  </td>
+                }
+                @if (tablet()) {
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon btn-sm"
+                      [attr.aria-label]="'Show more about ' + group.name"
+                      [attr.aria-expanded]="expanded() === group.id"
+                      (click)="toggleExpanded(group)"
+                    >
+                      <i
+                        class="bi"
+                        [class.bi-chevron-down]="expanded() !== group.id"
+                        [class.bi-chevron-up]="expanded() === group.id"
+                        aria-hidden="true"
+                      ></i>
+                    </button>
+                  </td>
+                }
+              </tr>
+              @if (tablet() && expanded() === group.id) {
+                <tr class="row-expand">
+                  <td [attr.colspan]="store.canManage() ? 5 : 4">
+                    <span class="t-micro me-2">Created by</span>
+                    {{ group.createdByName }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  @if (result.totalCount > result.pageSize) {
+    <nav
+      aria-label="Email group pages"
+      class="d-flex justify-content-center align-items-center gap-3"
+    >
+      <!-- aria-disabled, because a disabled button drops the focus of whoever just pressed it. -->
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        [class.disabled]="result.page === 1"
+        [attr.aria-disabled]="result.page === 1 || null"
+        (click)="store.goTo(result.page - 1)"
+      >
+        Previous
+      </button>
+      <span aria-live="polite">Page {{ result.page }}</span>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        [class.disabled]="result.page * result.pageSize >= result.totalCount"
+        [attr.aria-disabled]="result.page * result.pageSize >= result.totalCount || null"
+        (click)="store.goTo(result.page + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+}
+
+@if (store.selection(); as selection) {
+  <app-group-dialog [selection]="selection" (remove)="askDelete($event)" />
+}
+
+@if (deleting(); as group) {
+  <app-confirm-dialog
+    heading="Delete this group?"
+    confirmLabel="Delete group"
+    tone="danger"
+    [busy]="store.saving()"
+    (confirmed)="confirmDelete(group)"
+    (cancelled)="deleting.set(null)"
+  >
+    “{{ group.name }}” will be removed for everyone in {{ store.team()?.name }}. People in the
+    directory and recipients in existing emails won’t change.
+    @if (deleteError(); as message) {
+      <div role="alert" class="text-danger mt-2">{{ message }}</div>
+    }
+  </app-confirm-dialog>
+}
