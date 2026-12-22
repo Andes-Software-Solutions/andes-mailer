@@ -115,7 +115,10 @@ public sealed class ContactGroupEndpointsIntegrationTests(SqlServerFixture fixtu
 
         var page = await client.GetFromJsonAsync<PaginatedResponseDto<ContactGroupSummaryDto>>($"{GroupsPath(team)}?search=CLIENT", ApiJson.Options, TestContext.Current.CancellationToken);
 
-        Assert.Equal("Key clients", Assert.Single(page!.Items).Name);
+        var group = Assert.Single(page!.Items);
+        Assert.Equal("Key clients", group.Name);
+        Assert.Equal(["buyer@fabrikam.com"], group.MemberPreview);
+        Assert.False(string.IsNullOrWhiteSpace(group.CreatedByName));
     }
 
     [Fact]

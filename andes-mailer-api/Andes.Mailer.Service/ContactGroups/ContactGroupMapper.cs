@@ -28,15 +28,6 @@ public static class ContactGroupMapper
         group.DateModified,
         Convert.ToBase64String(group.Version));
 
-    /// <summary>
-    /// Gets the projection that maps a group to a <see cref="ContactGroupSummaryDto"/> inside a query.
-    /// </summary>
-    public static Expression<Func<ContactGroup, ContactGroupSummaryDto>> MapToContactGroupSummaryDtoExpression { get; } = group => new ContactGroupSummaryDto(
-        group.Id,
-        group.Name,
-        group.Description,
-        group.Members.Count);
-
     #region Public static methods
 
     /// <summary>

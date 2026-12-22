@@ -260,6 +260,8 @@ public sealed class ContactGroupServiceTests : IAsyncLifetime
 
         await using var readCtx = _fixture.CreateContext();
         await Assert.ThrowsAsync<NotFoundException>(() => CreateService(readCtx).GetAsync(team.Id, created.Id, TestContext.Current.CancellationToken));
+        var page = await CreateService(readCtx).ListAsync(team.Id, new ListContactGroupsActionDto(), TestContext.Current.CancellationToken);
+        Assert.Empty(page.Items);
         Assert.Equal(0, await readCtx.ContactGroupMembers.CountAsync(TestContext.Current.CancellationToken));
         var row = await readCtx.ContactGroups.IgnoreQueryFilters().SingleAsync(g => g.Id == created.Id, TestContext.Current.CancellationToken);
         Assert.Equal(_callerId, row.DeactivatedById);
@@ -283,6 +285,50 @@ public sealed class ContactGroupServiceTests : IAsyncLifetime
 
         Assert.Equal(2, page.TotalCount);
         Assert.Equal([("Clients", 1), ("Key clients", 2)], page.Items.Select(g => (g.Name, g.MemberCount)));
+    }
+
+    [Fact]
+    public async Task ListAsync_MoreMembersThanPreview_PreviewsFirstActiveMembersInOrder()
+    {
+        var grace = new DirectoryUser(Guid.NewGuid(), "Grace", "Hopper", "grace@contoso.com");
+        _directory.FindByEmailsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, DirectoryUser> { ["grace@contoso.com"] = grace });
+        var team = await _fixture.AddTeamAsync();
+        var created = await CreateGroupAsync(team.Id, "Clients", "removed@fabrikam.com", "z@fabrikam.com", "grace@contoso.com", "a@fabrikam.com", "b@fabrikam.com");
+        await using (var updateCtx = _fixture.CreateContext())
+        {
+            await CreateService(updateCtx).UpdateAsync(
+                team.Id,
+                created.Id,
+                _callerId,
+                new UpdateContactGroupActionDto("Clients", null, Members("z@fabrikam.com", "grace@contoso.com", "a@fabrikam.com", "b@fabrikam.com"), created.Version),
+                TestContext.Current.CancellationToken);
+        }
+
+        await using var ctx = _fixture.CreateContext();
+
+        var page = await CreateService(ctx).ListAsync(team.Id, new ListContactGroupsActionDto(), TestContext.Current.CancellationToken);
+
+        var group = Assert.Single(page.Items);
+        Assert.Equal(4, group.MemberCount);
+        Assert.Equal(["z@fabrikam.com", "Grace Hopper", "a@fabrikam.com"], group.MemberPreview);
+        Assert.Equal(_fixture.Time.GetUtcNow(), group.DateModified);
+    }
+
+    [Fact]
+    public async Task ListAsync_CreatorDeactivated_StillListsGroupWithCreatorName()
+    {
+        var team = await _fixture.AddTeamAsync();
+        await CreateGroupAsync(team.Id, "Clients", "a@fabrikam.com");
+        await _fixture.DeactivateUserAsync(_callerId);
+        await using var ctx = _fixture.CreateContext();
+
+        var page = await CreateService(ctx).ListAsync(team.Id, new ListContactGroupsActionDto(), TestContext.Current.CancellationToken);
+
+        var group = Assert.Single(page.Items);
+        Assert.Equal("Ada Lovelace", group.CreatedByName);
+        Assert.Equal(_fixture.Time.GetUtcNow(), group.DateCreated);
+        Assert.Null(group.DateModified);
     }
 
     #region Private methods
