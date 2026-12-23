@@ -12,7 +12,7 @@ The UI uses [`@azure/msal-angular`](https://learn.microsoft.com/en-us/entra/msal
 - `MSAL_GUARD_CONFIG`: redirect interaction, the API scopes from `config.json`, and `loginFailedRoute` set to `/login-failed`.
 - `MSAL_INTERCEPTOR_CONFIG`: redirect interaction and a `protectedResourceMap` that holds `/api/*` only, with `strictMatching: true`.
 - `MsalService`, `MsalGuard`, `MsalBroadcastService`, and `MsalInterceptor`.
-- An app initializer that handles the redirect response; see [What the initializer does](#what-the-initializer-does).
+- Two app initializers: one handles the redirect response (see [What the initializer does](#what-the-initializer-does)), and one renews tokens in the background (see [Token renewal](#token-renewal)).
 
 The sequence for a user who is not signed in:
 
@@ -26,7 +26,7 @@ Why the bridge still runs first: the router could rewrite the hash the bridge re
 
 ### What the initializer does
 
-The initializer in `provideMsal()` is what Microsoft puts in a standalone app's root component. Angular does not await it, so it never holds up bootstrap. It does three things:
+The redirect initializer in `provideMsal()` is what Microsoft puts in a standalone app's root component. Angular does not await it, so it never holds up bootstrap. It does three things:
 
 - It subscribes to `handleRedirectObservable()` so the redirect response is processed on every page load. A failure is logged with `console.error`. `MsalGuard` awaits the same response and sends the user to `/login-failed`.
 - It selects the active account on `LOGIN_SUCCESS` and `ACQUIRE_TOKEN_SUCCESS`.
@@ -58,7 +58,7 @@ The UI never offers sign-out, by design. The account menu holds only **My profil
 
 People who need another account use **Use a different account** on the [no-access page](#accounts-with-no-access), which shows Entra's account picker (`prompt=select_account`). A failed sign-in has **Try again** on `/login-failed`. Neither ends the Entra session.
 
-Where this matters: a shared computer. Closing the tab drops the tokens the UI holds, because they live in `sessionStorage`. But the Entra session cookie stays in the browser, so the next person who opens the app in that browser can be signed in as the previous one without a prompt. On a shared computer, use a private browser window and close it when you finish, or end the Microsoft session yourself, for example by signing out of your Microsoft account at `https://myaccount.microsoft.com`.
+Where this matters: a shared computer. An open tab also keeps itself signed in (see [Token renewal](#token-renewal)), so close it when you finish. Closing the tab drops the tokens the UI holds, because they live in `sessionStorage`. But the Entra session cookie stays in the browser, so the next person who opens the app in that browser can be signed in as the previous one without a prompt. On a shared computer, use a private browser window and close it when you finish, or end the Microsoft session yourself, for example by signing out of your Microsoft account at `https://myaccount.microsoft.com`.
 
 Telemetry follows the same rule: it clears the user when MSAL reports no account. The `LOGOUT_SUCCESS` listener in `provide-telemetry.ts` is dormant; see [UI telemetry](telemetry/ui.md#the-signed-in-user).
 
@@ -79,13 +79,28 @@ Neither case loops, but expect the second Entra visit.
 
 ## Token renewal
 
-Access tokens are short-lived, and MSAL does not renew them in the background. Every request that passes through `authInterceptor` asks MSAL for a token with `acquireTokenSilent`, and MSAL returns the cached token unless it is within its default 5-minute window of expiry (`tokenRenewalOffsetSeconds`, 300 s). Inside that window it renews on the spot, with the refresh token first. If that fails because Entra needs the user, the interceptor starts `acquireTokenRedirect`. There is no timer, no visibility or online listener, and no pre-emptive renewal, so a request after a long idle period pays for the renewal.
+Access tokens live for about an hour, and Entra ends a single-page app's refresh token 24 hours after sign-in. The UI renews ahead of both, so that someone who leaves the app open is not sent to Entra in the middle of their work.
+
+Renewal happens in two places:
+
+- **On a request.** Every request that passes through `authInterceptor` asks MSAL for a token with `acquireTokenSilent`. MSAL returns the cached token until it has under 10 minutes left (`tokenRenewalOffsetSeconds: 600` in `msal-config.ts`; MSAL's default is 300), then renews it with the refresh token. If Entra needs the user, the interceptor starts `acquireTokenRedirect`.
+- **In the background.** `keepTokensFresh` (`src/app/core/auth/token-refresh.ts`), the second app initializer in `provideMsal()`, calls `acquireTokenSilent` for the active account every 5 minutes. Most runs are answered from the cache and never reach Entra; the first and then every 12th skip it (see **Starting a new 24 hours**). The 10-minute offset is twice this interval, so an access token does not expire between two runs; keep it longer than the interval if you change either.
+
+**Starting a new 24 hours.** Using a refresh token does not extend it ([Microsoft Learn: refresh token lifetime](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens)). The background request therefore passes `refreshTokenExpirationOffsetSeconds: 7200`: with 2 hours or less left on the refresh token, MSAL signs in again through its hidden iframe instead of using it, which starts a new 24 hours.
+
+MSAL checks its cached access token before it looks at that offset. Ordinary API calls can renew the access token first, which could make every background run a cache hit and skip the early sign-in renewal. So the first run, 5 minutes after the page loads, and then every 12th run (hourly) pass `forceRefresh: true`, which skips the cached access token. The first is forced so that reloading often does not keep putting it off. Keep the 2-hour window longer than the hour between forced runs, so that one falls inside it. Outside the window, a forced run is one ordinary refresh-token exchange per hour for each open tab.
+
+**A failed background run changes nothing on screen.** The error is swallowed, and the run never redirects, because a redirect reloads the page and loses unsaved work. The next request renews the token, or redirects, through `authInterceptor`.
+
+**Why the background request adds `openid`.** MSAL merges identical silent requests that are in flight together, and its comparison ignores the refresh-token offset. Merged with the interceptor's request, a background failure would reach a waiting API call and make it redirect. `openid`, which MSAL adds to every request anyway, keeps the two apart.
 
 A 401 from the API reaches the caller as it is: there is no retry with a fresh token. A 403 never was retried either, because a new token carries the same scopes.
 
 ### Why a redirect can still happen
 
-Entra's refresh tokens for a single-page application expire 24 hours after sign-in, and using one does not extend that ([Microsoft Learn: refresh token lifetime](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens)). After that, renewal depends on a hidden iframe and the Entra session cookie. When the browser blocks third-party cookies or the Entra session has ended, the iframe fails and a redirect is unavoidable. The redirect reloads the page, so any unsaved state is lost. A future compose form must save its draft before it can be interrupted this way.
+The 24-hour limit is fixed by Entra. The only way past it is the silent iframe sign-in, which needs a live Entra session and a browser that allows Entra's cookies in an iframe. Safari, and the strict or private modes of other browsers, block them. There, the first request after 24 hours redirects to Entra. The same happens when the Entra session has ended. The redirect reloads the page, so any unsaved state is lost. A future compose form must save its draft before it can be interrupted this way.
+
+The background timer also needs the app to be running: it does nothing while the tab is closed or the computer is asleep.
 
 ## How the API validates tokens
 
@@ -155,13 +170,15 @@ Both header rules come from MSAL's [redirect bridge documentation](https://raw.g
 ## Known limitations
 
 - **No sign-out.** The UI offers none, so on a shared computer the Entra session outlives the tab, and the API accepts a token that was already issued until it expires. See [No sign-out](#no-sign-out).
-- **No renewal ahead of time, no 401 retry.** The UI renews a token only when a request needs one, and a 401 from the API reaches the caller as it is; see [Token renewal](#token-renewal).
+- **A session can still be interrupted at 24 hours.** Where the browser blocks the silent sign-in, the redirect reloads the page and unsaved work is lost; see [Why a redirect can still happen](#why-a-redirect-can-still-happen).
+- **No 401 retry.** A 401 from the API reaches the caller as it is; see [Token renewal](#token-renewal).
+- **Background renewal is untested against Entra.** It has unit tests with a fake MSAL instance only, so check a session that runs past 24 hours before you rely on it.
 - **Shared app registration.** Both apps currently use the registration that `enterprise-gpt` uses, so a token issued for one app is accepted by the other's API. andes-mailer needs its own registration before production.
 - **The API needs a secret.** The API cannot start Graph lookups without `AzureAd:ClientSecret`, which lives in user secrets, never in committed configuration. Because the registration is shared with `enterprise-gpt`, the secret and the `User.Read.All` consent apply to that app too, one more reason to give andes-mailer its own registration.
 
 ## Testing
 
-- **UI specs** run the app's real `provideMsal()` wiring around a fake MSAL instance: `provideFakeMsal(instance)` in `src/testing/msal.ts` swaps only `MSAL_INSTANCE`, so the guard, interceptor, and initializer under test are the production ones. Build the instance with `signedInMsal`, `signedOutMsal`, or `fakeMsalInstance`, which spread msal-browser's `stubbedPublicClientApplication` so a call you did not stub rejects with a named MSAL error; `eventCallbacks()` captures what MSAL Angular registers so a spec can raise events. Add `provideTestAppConfig()` from `src/testing/app-config.ts`, which `provideMsal()` reads. jsdom cannot run a real MSAL instance.
+- **UI specs** run the app's real `provideMsal()` wiring around a fake MSAL instance: `provideFakeMsal(instance)` in `src/testing/msal.ts` swaps only `MSAL_INSTANCE`, so the guard, interceptor, and initializers under test are the production ones. Build the instance with `signedInMsal`, `signedOutMsal`, or `fakeMsalInstance`, which spread msal-browser's `stubbedPublicClientApplication` so a call you did not stub rejects with a named MSAL error; `eventCallbacks()` captures what MSAL Angular registers so a spec can raise events. Add `provideTestAppConfig()` from `src/testing/app-config.ts`, which `provideMsal()` reads. jsdom cannot run a real MSAL instance.
 - **API integration tests** create the host with `new AndesMailerApiFactory(connectionString, useTestAuthentication: true)`, which swaps in `TestAuthHandler`. Send the `X-Test-Scopes` header with the scopes to grant, for example `access_as_user`. Without the header the request is anonymous. Without `useTestAuthentication`, the real JWT bearer handler runs and any request without a token gets 401.
 - **OpenAPI document test.** `OpenApiDocumentIntegrationTests` (`test/Andes.Mailer.Integration.Test/Endpoints/`) reads the generated document from the keyed `IOpenApiDocumentProvider` (`"v1"`) and checks that the `Entra` scheme has the tenant's authorize and token URLs and the `access_as_user` scope, and that a protected operation requires it. `EntraSecuritySchemeDocumentTransformer` and `EntraOAuthEndpoints` have unit tests too. None of these tests drive the Scalar sign-in popup; try that by hand after changing the redirect URI or the client settings.
 - **Endpoint authorization test.** `EndpointAuthorizationIntegrationTests` (`test/Andes.Mailer.Integration.Test/Endpoints/`) guards the rule that every API endpoint needs a token, using the real JWT bearer handler. It checks three things. Among all mapped endpoints, only `/health/live` and `/health/ready` may carry `IAllowAnonymous`; the Development-only `/openapi/v1.json` and `/scalar` are not mapped under the Testing environment. Every `/api/` endpoint must have authorization metadata, meaning its group calls `RequireAuthorization()`. And an anonymous request to every `/api/` endpoint and HTTP method must return 401, with route values chosen to satisfy each route constraint so the request reaches the endpoint; a constraint the test does not know makes it fail, asking you to add a value. Adding an anonymous route means updating the test's allow-list.

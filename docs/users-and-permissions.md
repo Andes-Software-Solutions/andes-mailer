@@ -385,6 +385,8 @@ The sidebar and the routes both read `navItems` (`core/navigation/nav-items.ts`)
 
 Profile and Help need no permission. Pages that are not built yet are placeholder routes (`features/coming-soon`) with the same guard, so a person without the permission reaches the home page instead of a "Coming soon" screen.
 
+**My profile** (`/profile`) shows people what their access amounts to. It has their name and email from `GET /api/users/me`, and each team in that response with its role badge and either **Can send emails** or **Can write drafts, not send**, depending on whether that team's permissions include `SendTeamEmails`. A global administrator sees every active team, all marked as able to send.
+
 ### Switching teams
 
 The team switcher in the sidebar (and a compact chip in the tablet top bar) calls `selectTeam`. Because the permission set is a signal, the navigation, the **New email** button, and every `*appHasPermission` update at once. A shell route also declares the permissions its guard needs in `data.permissions`; when a team switch means the open page is no longer permitted, the shell navigates home, as the guard would have on a fresh visit. Before it switches, the switcher asks whether to discard unsaved edits on the open page (see [Team settings](teams.md#the-ui)).
@@ -432,5 +434,5 @@ The `AddTeams` migration **deletes every existing email, recipient, and attachme
 - **No management of the global role.** No endpoint grants or revokes `Administrator`. Until one exists, change `[Core].[UserRole]` with SQL. Team roles are managed through [the member endpoints](teams.md#team-members). A reactivated user starts with no roles and no teams, so an administrator has to re-grant the global role the same way and add them to their teams again.
 - **Graph failures return 500.** A Graph outage, a missing consent, or a bad credential surfaces as a 500 from `POST /api/users` and `GET /api/users/directory`, not a specific error. The cause is in the API logs.
 - **Search results lag the directory.** Results are cached for 2 minutes and shared by every caller, so a new, renamed, or removed account can take about that long to show up.
-- **No management screens.** The UI calls only `GET /api/users/me`; it has no screens for the other endpoints yet, including a recipient picker for the directory search. Its pages beyond the home page are placeholders.
+- **No user management screens.** The UI has no screens to add, rename, or deactivate users through `/api/users`. It reads `GET /api/users/me`, and its address fields use the directory search.
 - **The UI reads access once.** It loads `GET /api/users/me` when the page loads, so a role or membership change reaches an open tab only after a reload. The API checks on every call regardless, so a stale menu can show an action the API then refuses.

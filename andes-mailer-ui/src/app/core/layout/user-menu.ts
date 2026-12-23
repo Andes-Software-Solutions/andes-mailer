@@ -12,23 +12,12 @@ import {
 import { RouterLink } from '@angular/router';
 import { SessionStore } from '@core/auth/session-store';
 import { routePaths } from '@core/navigation/route-paths';
+import { themeOptions } from '@core/theme/theme-options';
 import { ThemePreference } from '@core/theme/theme-preference';
 import { ThemeStore } from '@core/theme/theme-store';
 import { initials } from '@shared/formatting/initials';
 import { attachDropdown } from './attach-dropdown';
 import { roleBadge } from './role-badge';
-
-interface ThemeOption {
-  readonly value: ThemePreference;
-  readonly label: string;
-  readonly icon: string;
-}
-
-const THEME_OPTIONS: readonly ThemeOption[] = [
-  { value: 'light', label: 'Light', icon: 'bi-sun' },
-  { value: 'dark', label: 'Dark', icon: 'bi-moon-stars' },
-  { value: 'system', label: 'Same as system', icon: 'bi-circle-half' },
-];
 
 /** The account button: profile and theme. There is no sign-out; the app is meant to stay signed in. */
 @Component({
@@ -45,7 +34,7 @@ export class UserMenu {
   /** Avatar only, for the mobile top bar. */
   readonly compact = input(false, { transform: booleanAttribute });
 
-  protected readonly themeOptions = THEME_OPTIONS;
+  protected readonly themeOptions = themeOptions;
   protected readonly profilePath = `/${routePaths.profile}`;
 
   protected readonly name = computed(() => this._session.user()?.name ?? '');

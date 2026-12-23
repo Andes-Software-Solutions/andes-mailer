@@ -120,6 +120,15 @@ describe('routes', () => {
     expect(page(harness, 'app-coming-soon')?.textContent).toContain('Drafts');
   });
 
+  it('opens the profile page', async () => {
+    const harness = await setup(signedInMsal());
+    seedSession(memberUser);
+
+    await harness.navigateByUrl('/profile', Shell);
+
+    expect(page(harness, 'app-profile')).not.toBeNull();
+  });
+
   it('sends a member away from a page their team role does not permit', async () => {
     const harness = await setup(signedInMsal());
     seedSession(memberUser);

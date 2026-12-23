@@ -1,0 +1,69 @@
+// The mockup's 880px column, less the 2rem the shell pads on each side.
+:host {
+  width: 100%;
+  max-width: 51rem;
+  margin-inline: auto;
+}
+
+.avatar-xl {
+  width: 5rem;
+  height: 5rem;
+  font-size: 1.75rem;
+}
+
+// Side by side where both fit. On phones they drop below the avatar, so a typical address stays on
+// one line.
+.details {
+  display: grid;
+  flex-basis: 15rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(12.5rem, 100%), 1fr));
+  gap: 1rem 1.5rem;
+  min-width: 0;
+}
+
+// Wraps the role badge under the name once less than this is left beside the avatar.
+.team-text {
+  flex-basis: 11.25rem;
+  min-width: 0;
+}
+
+.theme-card {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.625rem;
+  min-width: 9.375rem;
+}
+
+// Each half sets its own data-bs-theme, so it shows that theme's page colour in either theme.
+.preview {
+  position: relative;
+  display: flex;
+  height: 4rem;
+  overflow: hidden;
+  border: 1px solid var(--am-border-field);
+  border-radius: 0.5rem;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0.5rem auto 0.5rem 0.5rem;
+    width: 30%;
+    border-radius: 0.25rem;
+    background-color: var(--am-bar);
+    opacity: 0.35;
+  }
+}
+
+.preview-page {
+  flex: 1;
+  background-color: var(--bs-body-bg);
+}
+
+.theme-icon {
+  color: var(--am-icon);
+}
+
+.theme-check {
+  color: var(--am-accent);
+}

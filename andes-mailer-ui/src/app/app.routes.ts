@@ -16,6 +16,7 @@ type PageLoader = () => Promise<Type<unknown>>;
 const pages: Readonly<Partial<Record<string, PageLoader>>> = {
   [routePaths.emailGroups]: () =>
     import('@features/email-groups/email-groups').then((m) => m.EmailGroups),
+  [routePaths.profile]: () => import('@features/profile/profile').then((m) => m.Profile),
   [routePaths.teamMembers]: () =>
     import('@features/team-members/team-members').then((m) => m.TeamMembers),
   [routePaths.teamSettings]: () =>
