@@ -6,8 +6,8 @@ export interface RoleBadge {
 }
 
 /**
- * What the team switcher shows beside a team. A global administrator administers every team,
- * whatever their membership says.
+ * What the team switcher and the profile show beside a team. A global administrator administers
+ * every team, whatever their membership says.
  */
 export function roleBadge(teamRole: Role | null, isGlobalAdministrator: boolean): RoleBadge | null {
   if (isGlobalAdministrator || teamRole === 'TeamAdministrator') {

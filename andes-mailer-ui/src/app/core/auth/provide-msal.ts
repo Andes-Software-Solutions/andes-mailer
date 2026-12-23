@@ -26,6 +26,7 @@ import {
 import { APP_CONFIG } from '@core/config/app-config-token';
 import { filter } from 'rxjs';
 import { buildGuardConfig, buildInterceptorConfig, buildMsalConfig } from './msal-config';
+import { keepTokensFresh } from './token-refresh';
 
 /**
  * MSAL Angular, wired as Microsoft documents it for standalone apps. MSAL Angular v6 initializes
@@ -48,6 +49,7 @@ export function provideMsal(): (Provider | EnvironmentProviders)[] {
     MsalBroadcastService,
     MsalInterceptor,
     provideAppInitializer(handleRedirects),
+    provideAppInitializer(keepTokensFresh),
   ];
 }
 

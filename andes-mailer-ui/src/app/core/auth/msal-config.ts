@@ -13,6 +13,12 @@ import { redirectUri } from './redirect-bridge';
 const API_RESOURCE = '/api/*';
 
 /**
+ * Twice the interval of the background refresh (`keepTokensFresh`), so a token never expires between
+ * two runs. MSAL's default equals one interval, which leaves no margin.
+ */
+const TOKEN_RENEWAL_OFFSET_SECONDS = 10 * 60;
+
+/**
  * Only the Entra values come from {@link AppConfig}; the security posture is fixed here so a
  * deployment cannot weaken it. `sessionStorage` keeps tokens from outliving the tab on a shared
  * machine.
@@ -27,6 +33,7 @@ export function buildMsalConfig(config: AppConfig, baseUri: string): Configurati
     cache: { cacheLocation: BrowserCacheLocation.SessionStorage },
     system: {
       allowRedirectInIframe: false,
+      tokenRenewalOffsetSeconds: TOKEN_RENEWAL_OFFSET_SECONDS,
       // MSAL's default callback discards every message, whatever the level.
       loggerOptions: {
         logLevel: LogLevel.Warning,

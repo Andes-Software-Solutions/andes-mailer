@@ -14,6 +14,10 @@ describe('msal-config', () => {
     expect(config.system?.loggerOptions?.piiLoggingEnabled).toBe(false);
   });
 
+  it('renews tokens 10 minutes before they expire, two background refreshes ahead', () => {
+    expect(buildMsalConfig(testAppConfig, baseUri).system?.tokenRenewalOffsetSeconds).toBe(600);
+  });
+
   it('signs in by redirect for the API scope and fails to the failure page', () => {
     expect(buildGuardConfig(testAppConfig)).toEqual({
       interactionType: InteractionType.Redirect,

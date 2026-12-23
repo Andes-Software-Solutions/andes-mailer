@@ -1,0 +1,102 @@
+<h1 class="mb-0">My profile</h1>
+
+<section class="card" aria-label="Your details">
+  <div class="card-body d-flex flex-wrap align-items-center gap-4">
+    <span class="avatar avatar-me avatar-xl" aria-hidden="true">{{ initials() }}</span>
+    <dl class="details flex-grow-1 mb-0">
+      <div>
+        <dt class="t-micro">Name</dt>
+        <dd class="fs-5 fw-semibold text-break mb-0">{{ name() }}</dd>
+      </div>
+      @if (email()) {
+        <div>
+          <dt class="t-micro">Email</dt>
+          <dd class="text-break mb-0">{{ email() }}</dd>
+        </div>
+      }
+    </dl>
+  </div>
+  <div class="card-footer d-flex gap-2 bg-transparent small text-body-secondary">
+    <i class="bi bi-lock-fill" aria-hidden="true"></i>
+    From your Microsoft work account. To change these details, contact IT.
+  </div>
+</section>
+
+<section class="card" aria-labelledby="teams-title">
+  <div class="card-header bg-transparent">
+    <h2 class="h-section mb-0" id="teams-title">Your teams</h2>
+  </div>
+  @if (teams().length > 0) {
+    <ul class="list-group list-group-flush" aria-labelledby="teams-title">
+      @for (row of teams(); track row.team.id) {
+        <li class="list-group-item d-flex flex-wrap align-items-center gap-3 bg-transparent py-3">
+          <app-team-avatar
+            class="avatar-lg"
+            [name]="row.team.name"
+            [color]="row.team.avatarColor"
+          />
+          <div class="team-text flex-grow-1">
+            <p class="fw-semibold text-break mb-1">{{ row.team.name }}</p>
+            @if (row.canSend) {
+              <p class="small fw-medium text-primary-emphasis mb-0">
+                <i class="bi bi-send me-1" aria-hidden="true"></i>
+                Can send emails
+              </p>
+            } @else {
+              <p class="small text-body-secondary mb-0">
+                <i class="bi bi-lock me-1" aria-hidden="true"></i>
+                Can write drafts, not send
+              </p>
+            }
+          </div>
+          @if (row.badge; as badge) {
+            <span class="badge" [class]="badge.cssClass">{{ badge.label }}</span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="card-body text-body-secondary mb-0">
+      You're not on a team yet. Ask a team administrator to add you.
+    </p>
+  }
+</section>
+
+<section class="card" aria-labelledby="theme-title">
+  <div class="card-header bg-transparent">
+    <h2 class="h-section mb-0" id="theme-title">Theme</h2>
+  </div>
+  <div class="card-body">
+    <fieldset
+      class="d-flex flex-wrap gap-3"
+      aria-labelledby="theme-title"
+      aria-describedby="theme-hint"
+    >
+      @for (option of themeOptions; track option.value) {
+        <label class="radio-card theme-card">
+          <input
+            type="radio"
+            class="visually-hidden"
+            name="profile-theme"
+            [value]="option.value"
+            [checked]="theme.preference() === option.value"
+            (change)="setTheme(option.value)"
+          />
+          <span class="preview" aria-hidden="true">
+            @for (tone of previews[option.value]; track tone) {
+              <span class="preview-page" [attr.data-bs-theme]="tone"></span>
+            }
+          </span>
+          <span class="d-flex align-items-center gap-2 fw-semibold">
+            <i class="bi theme-icon" [class]="option.icon" aria-hidden="true"></i>
+            {{ option.label }}
+            @if (theme.preference() === option.value) {
+              <i class="bi bi-check-circle-fill theme-check ms-auto" aria-hidden="true"></i>
+            }
+          </span>
+        </label>
+      }
+    </fieldset>
+    <p class="form-text mb-0" id="theme-hint">Same as system follows your device setting.</p>
+  </div>
+</section>

@@ -67,7 +67,8 @@ The mockup's green and teal palette replaces the earlier navy one. These are the
 - **System by default.** With no stored choice the store follows `prefers-color-scheme` and updates when the operating system changes.
 - **Only explicit choices are stored.** Picking Light or Dark writes `localStorage['andes-mailer.theme']`; picking **Same as system** removes it, so a person who never chooses keeps following their device. Blocked storage is tolerated: the choice then lasts for the page.
 - **No flash.** An inline script in the `<head>` of `src/index.html` sets `data-bs-theme` before the first paint, so the sign-in splash, which shows before the store exists, is already in the right theme even when the bundle loads slowly. It mirrors `applyInitialTheme` in `src/app/core/theme/theme-preference.ts`, which `src/main.ts` still calls before Angular boots but which alone runs too late to prevent a light flash on a slow load. Keep the script and the function in step. `index.html` carries no `data-bs-theme` attribute of its own, only the script and `<meta name="color-scheme" content="light dark">`.
-- **Controls.** The top bar's toggle flips between light and dark (an explicit choice), and the account menu offers Light, Dark, and Same as system. Both call the store; after boot, nothing else sets the attribute.
+- **Controls.** The top bar's toggle flips between light and dark (an explicit choice). The account menu and **My profile** (`/profile`) both offer Light, Dark, and Same as system, from the shared list in `core/theme/theme-options.ts`, so they stay in step. All three call the store, and a choice applies at once; after boot, nothing else sets the attribute on `<html>`.
+- **Previews.** The theme cards on My profile set `data-bs-theme` on their own preview elements, so each shows its palette in either theme without a hex value. This affects only that part of the page.
 
 To test a component in both themes, set `data-bs-theme` on a parent in the spec, or flip the toggle in the running app.
 
@@ -91,7 +92,7 @@ Use stock Bootstrap classes first. These are the mockup's additions, all in `src
 | `input-icon` | A search field with its icon inside |
 | `filters`, `seg` | A row of list filters, and a segmented control that picks one of a few options |
 | `switch` | An on/off switch with its label beside it |
-| `radio-card` | A choice drawn as a card, for options that each need a line of explanation |
+| `radio-card` | A choice drawn as a card, for options that each need a line of explanation or a preview |
 | `badge-neutral` | A quiet badge for a status that is not a role |
 | `tbl`, `tbl-wrap` | A data table with uppercase headers and row dividers, and its scroll wrapper |
 | `btn-remove` | A remove button that turns red on hover, so the destructive action reads before it is pressed |
