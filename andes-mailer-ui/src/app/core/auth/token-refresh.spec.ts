@@ -55,13 +55,27 @@ describe('keepTokensFresh', () => {
     expect(acquireTokenSilent).toHaveBeenCalledTimes(2);
   });
 
+  it('skips the cache on the first run and then hourly, so API traffic cannot hide an old refresh token', async () => {
+    await start(signedInMsal({ acquireTokenSilent }));
+
+    await vi.advanceTimersByTimeAsync(25 * TOKEN_REFRESH_INTERVAL_MS);
+
+    const forcedRuns = acquireTokenSilent.mock.calls.flatMap(([request], run) =>
+      request.forceRefresh ? [run] : [],
+    );
+    expect(acquireTokenSilent).toHaveBeenCalledTimes(25);
+    expect(forcedRuns).toEqual([0, 12, 24]);
+  });
+
   it("differs from an API call's token request, which MSAL would otherwise merge with it", async () => {
     await start(signedInMsal({ acquireTokenSilent }));
-    await vi.advanceTimersByTimeAsync(TOKEN_REFRESH_INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(2 * TOKEN_REFRESH_INTERVAL_MS);
 
     const [apiScopes] = buildInterceptorConfig(testAppConfig).protectedResourceMap.values();
 
-    expect(acquireTokenSilent.mock.calls[0][0].scopes).not.toEqual(apiScopes);
+    const [, [cachedRun]] = acquireTokenSilent.mock.calls;
+    expect(cachedRun.forceRefresh).toBe(false);
+    expect(cachedRun.scopes).not.toEqual(apiScopes);
   });
 
   it('does nothing while nobody is signed in', async () => {
