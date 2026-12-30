@@ -18,7 +18,10 @@ public sealed class UpdateTeamActionDtoValidatorTests
     private readonly UpdateTeamActionDtoValidator _validator = new();
 
     [Fact]
-    public void Validate_Settings_IsValid() => Assert.True(_validator.Validate(_valid).IsValid);
+    public void Validate_Settings_IsValid()
+    {
+        Assert.True(_validator.Validate(_valid).IsValid);
+    }
 
     [Theory]
     [InlineData(TeamLimits.ConfirmRecipientsAboveMin - 1)]

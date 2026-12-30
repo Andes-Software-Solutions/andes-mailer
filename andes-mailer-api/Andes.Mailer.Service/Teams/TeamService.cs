@@ -199,8 +199,10 @@ public sealed class TeamService(AndesMailerDbContext ctx, IDirectoryUserService 
 
     #region Private methods
 
-    private static string? NormalizeDescription(string? description) =>
-        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    private static string? NormalizeDescription(string? description)
+    {
+        return string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    }
 
     // Sanitized like an email body, because the signature is pasted into new emails and rendered as HTML.
     private static string? NormalizeSignature(string? signature)
@@ -210,9 +212,11 @@ public sealed class TeamService(AndesMailerDbContext ctx, IDirectoryUserService 
         return string.IsNullOrWhiteSpace(sanitized) ? null : sanitized;
     }
 
-    private async Task<DirectoryUser> FindServiceAccountAsync(string email, CancellationToken cancellationToken) =>
-        await _directory.FindByEmailAsync(email.Trim().ToLowerInvariant(), cancellationToken)
+    private async Task<DirectoryUser> FindServiceAccountAsync(string email, CancellationToken cancellationToken)
+    {
+        return await _directory.FindByEmailAsync(email.Trim().ToLowerInvariant(), cancellationToken)
             ?? throw new NotFoundException("No directory account has the service account's email.");
+    }
 
     // A fresh query, not the tracker, so it sees only what is committed, never the team being saved.
     private async Task EnsureAvailableAsync(Team team, CancellationToken cancellationToken)

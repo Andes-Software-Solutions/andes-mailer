@@ -7,6 +7,8 @@ export const routePaths = {
   scheduled: 'scheduled',
   sent: 'sent',
   templates: 'templates',
+  newTemplate: 'templates/new',
+  template: 'templates/:id',
   emailGroups: 'email-groups',
   teamMembers: 'team/members',
   teamSettings: 'team/settings',

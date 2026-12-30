@@ -53,8 +53,10 @@ public static class BlobPersistenceConfiguration
     /// <param name="tags">The tags that select the check.</param>
     /// <param name="timeout">The time after which the check fails.</param>
     /// <returns>The same builder, for chaining.</returns>
-    public static IHealthChecksBuilder AddAndesMailerBlobHealthCheck(this IHealthChecksBuilder builder, string name, IEnumerable<string> tags, TimeSpan timeout) =>
-        builder.AddCheck<BlobHealthCheck>(name, tags: tags, timeout: timeout);
+    public static IHealthChecksBuilder AddAndesMailerBlobHealthCheck(this IHealthChecksBuilder builder, string name, IEnumerable<string> tags, TimeSpan timeout)
+    {
+        return builder.AddCheck<BlobHealthCheck>(name, tags: tags, timeout: timeout);
+    }
 
     #endregion
 }

@@ -19,15 +19,19 @@ internal static class UserEndpoints
     #region Private methods
 
     // The name claim first: GetDisplayName prefers preferred_username, the sign-in address.
-    private static async Task<Ok<CurrentUserDto>> GetCurrentUser(ClaimsPrincipal caller, ICurrentUserService currentUser, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await currentUser.GetAsync(
+    private static async Task<Ok<CurrentUserDto>> GetCurrentUser(ClaimsPrincipal caller, ICurrentUserService currentUser, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await currentUser.GetAsync(
             caller.GetCallerId(),
             caller.FindFirstValue(ClaimConstants.Name) ?? caller.GetDisplayName() ?? string.Empty,
             caller.FindFirstValue(ClaimConstants.PreferredUserName),
             cancellationToken));
+    }
 
-    private static async Task<Ok<PaginatedResponseDto<UserDto>>> ListUsers([AsParameters] ListUsersActionDto action, IUserService users, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await users.ListAsync(action, cancellationToken));
+    private static async Task<Ok<PaginatedResponseDto<UserDto>>> ListUsers([AsParameters] ListUsersActionDto action, IUserService users, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await users.ListAsync(action, cancellationToken));
+    }
 
     private static async Task<Ok<IReadOnlyList<DirectoryUserDto>>> SearchDirectory([AsParameters] SearchDirectoryActionDto action, IDirectoryUserService directory, CancellationToken cancellationToken)
     {
@@ -36,8 +40,10 @@ internal static class UserEndpoints
         return TypedResults.Ok<IReadOnlyList<DirectoryUserDto>>([.. accounts.Select(UserMapper.MapToDirectoryUserDto)]);
     }
 
-    private static async Task<Ok<UserDto>> GetUser(Guid id, IUserService users, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await users.GetAsync(id, cancellationToken));
+    private static async Task<Ok<UserDto>> GetUser(Guid id, IUserService users, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await users.GetAsync(id, cancellationToken));
+    }
 
     private static async Task<Created<UserDto>> CreateUser(CreateUserActionDto action, IUserService users, CancellationToken cancellationToken)
     {
@@ -46,8 +52,10 @@ internal static class UserEndpoints
         return TypedResults.Created($"/api/users/{user.Id}", user);
     }
 
-    private static async Task<Ok<UserDto>> UpdateUser(Guid id, UpdateUserActionDto action, IUserService users, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await users.UpdateAsync(id, action, cancellationToken));
+    private static async Task<Ok<UserDto>> UpdateUser(Guid id, UpdateUserActionDto action, IUserService users, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await users.UpdateAsync(id, action, cancellationToken));
+    }
 
     // PermissionEndpointFilter has already parsed the oid, so an unparsable claim never reaches here.
     private static async Task<NoContent> DeactivateUser(Guid id, ClaimsPrincipal caller, IUserService users, CancellationToken cancellationToken)

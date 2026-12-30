@@ -21,6 +21,8 @@ public sealed class BlobResourceProvisioner(BlobServiceClient client, IOptions<B
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the requests.</param>
     /// <returns>A task that completes when every container exists.</returns>
-    public async Task EnsureContainersAsync(CancellationToken cancellationToken) =>
+    public async Task EnsureContainersAsync(CancellationToken cancellationToken)
+    {
         await _client.GetBlobContainerClient(_options.Value.AttachmentsContainer).CreateIfNotExistsAsync(cancellationToken: cancellationToken);
+    }
 }

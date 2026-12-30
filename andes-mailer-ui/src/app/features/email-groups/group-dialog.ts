@@ -19,6 +19,7 @@ import {
 import { DirectoryApi } from '@core/api/directory-api';
 import { problemMessage } from '@core/api/problem-message';
 import { ModalDialog } from '@shared/dialog/modal-dialog';
+import { isAddressList } from '@shared/email-addresses/parse-addresses';
 import {
   EmailAutocomplete,
   EmailSuggester,
@@ -120,7 +121,7 @@ export class GroupDialog {
     validate(path.members, ({ value }) =>
       value().length > 0 ? null : { kind: 'required', message: 'Add at least one person.' },
     );
-    readonly(path, () => this.store.saving());
+    readonly(path, { when: () => this.store.saving() });
   });
 
   readonly dirty = computed(
@@ -146,7 +147,7 @@ export class GroupDialog {
     const text = event.clipboardData?.getData('text/plain');
 
     // A single address pastes as usual. A list is read here, before the input strips its line breaks.
-    if (text && /[,;\r\n]/.test(text.trim())) {
+    if (text && isAddressList(text)) {
       event.preventDefault();
       const rejected = this.accept(text);
 

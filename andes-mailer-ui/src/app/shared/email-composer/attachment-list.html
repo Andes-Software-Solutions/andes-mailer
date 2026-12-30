@@ -1,0 +1,84 @@
+<div class="d-flex align-items-center gap-2 mb-2">
+  <h2 class="h-card mb-0">Attachments</h2>
+  <span class="small text-body-secondary">{{ summary() }}</span>
+</div>
+
+@if (editable()) {
+  <div
+    class="dropzone"
+    [class.is-over]="dragging()"
+    (dragover)="onDrag($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="onDrop($event)"
+  >
+    <i class="bi bi-paperclip" aria-hidden="true"></i>
+    <div>
+      <div>
+        <strong>Drag files here</strong> or
+        <button type="button" class="btn btn-link p-0 align-baseline" (click)="picker.click()">
+          browse
+        </button>
+      </div>
+      <div class="small text-body-secondary">{{ hint }}</div>
+    </div>
+    <input
+      #picker
+      type="file"
+      class="d-none"
+      multiple
+      aria-label="Choose files to attach"
+      [accept]="accept"
+      (change)="onPick($event)"
+    />
+  </div>
+} @else if (items().length === 0) {
+  <p class="small text-body-secondary mb-0">None</p>
+}
+
+<div role="alert">
+  @for (problem of problems(); track $index) {
+    <p class="small text-danger-emphasis mt-2 mb-0 text-break">{{ problem }}</p>
+  }
+</div>
+
+@if (items().length > 0) {
+  <ul class="list-unstyled d-flex flex-column gap-2 mt-2 mb-0" aria-label="Attached files">
+    @for (item of items(); track item.id) {
+      <li class="att" [class.is-error]="item.status === 'Failed'">
+        <i class="bi fs-4" [class]="icon(item.fileName)" aria-hidden="true"></i>
+        <div class="flex-grow-1 att-main">
+          <div class="fw-medium text-truncate" [title]="item.fileName">{{ item.fileName }}</div>
+          <div class="small text-body-secondary">
+            {{ formatBytes(item.sizeBytes) }} ·
+            @switch (item.status) {
+              @case ('Waiting') {
+                Uploads when you save
+              }
+              @case ('Uploaded') {
+                Uploaded
+              }
+              @case ('Failed') {
+                <span class="text-danger-emphasis">{{ item.error || "Couldn't be uploaded" }}</span>
+              }
+              @default {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                Uploading…
+              }
+            }
+          </div>
+        </div>
+        @if (editable()) {
+          <button
+            type="button"
+            class="btn btn-ghost btn-icon btn-sm btn-remove"
+            [attr.aria-label]="'Remove ' + item.fileName"
+            [disabled]="!item.removable"
+            (click)="removed.emit(item.id)"
+          >
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}

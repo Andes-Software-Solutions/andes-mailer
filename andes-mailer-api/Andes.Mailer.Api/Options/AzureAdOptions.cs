@@ -39,10 +39,15 @@ internal sealed class AzureAdOptionsValidator : AbstractValidator<AzureAdOptions
 
     #region Private methods
 
-    private static bool IsGuid(string value) => Guid.TryParse(value, out _);
+    private static bool IsGuid(string value)
+    {
+        return Guid.TryParse(value, out _);
+    }
 
-    private static bool IsHttpsUrl(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+    private static bool IsHttpsUrl(string value)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+    }
 
     #endregion
 }

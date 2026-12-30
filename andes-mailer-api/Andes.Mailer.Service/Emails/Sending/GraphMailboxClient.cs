@@ -190,8 +190,10 @@ public sealed class GraphMailboxClient(GraphServiceClient graph, IAttachmentStor
 
     #region Private methods
 
-    private static bool IsMessageNotFound(MailboxException exception) =>
-        exception.InnerException is ODataError { ResponseStatusCode: (int)HttpStatusCode.NotFound, Error.Code: MessageNotFoundCode };
+    private static bool IsMessageNotFound(MailboxException exception)
+    {
+        return exception.InnerException is ODataError { ResponseStatusCode: (int)HttpStatusCode.NotFound, Error.Code: MessageNotFoundCode };
+    }
 
     private async Task DeleteDraftBestEffortAsync(Guid mailboxId, string messageId)
     {
@@ -321,12 +323,7 @@ public sealed class GraphMailboxClient(GraphServiceClient graph, IAttachmentStor
             .FirstOrDefault(h => string.Equals(h.Key, "Retry-After", StringComparison.OrdinalIgnoreCase))
             .Value?
             .FirstOrDefault();
-        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
-        {
-            return TimeSpan.FromSeconds(seconds);
-        }
-
-        return null;
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ? TimeSpan.FromSeconds(seconds) : null;
     }
 
     #endregion

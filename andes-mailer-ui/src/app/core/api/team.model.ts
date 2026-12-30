@@ -35,7 +35,7 @@ export interface Team {
   readonly memberCount: number;
   readonly administratorCount: number;
   readonly dateCreated: string;
-  readonly dateModified: string | null;
+  readonly dateModified: string;
   /** The row version; send it back unchanged to update the team. */
   readonly version: string;
 }

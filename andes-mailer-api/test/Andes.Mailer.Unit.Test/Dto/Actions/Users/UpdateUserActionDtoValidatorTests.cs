@@ -12,8 +12,10 @@ public sealed class UpdateUserActionDtoValidatorTests
     [Theory]
     [InlineData("Ada", "Lovelace")]
     [InlineData("Ada", "")]
-    public void Validate_Names_IsValid(string firstName, string lastName) =>
+    public void Validate_Names_IsValid(string firstName, string lastName)
+    {
         Assert.True(_validator.Validate(new UpdateUserActionDto(firstName, lastName, _version)).IsValid);
+    }
 
     [Fact]
     public void Validate_EmptyFirstName_FailsOnFirstName()

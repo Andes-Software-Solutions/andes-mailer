@@ -22,7 +22,7 @@
 
 Andes Mailer lets teams prepare email together and send it from a shared mailbox, so a message comes from "Press Office" rather than from whoever clicked the button. Team members build up drafts with formatted bodies, recipients, and attachments, start new drafts from reusable templates, and duplicate existing work.
 
-> **Status:** under active development. The API covers users, teams, drafts, attachments, and templates. Sending through Microsoft Graph and the compose and template screens in the UI are not built yet. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
+> **Status:** under active development. The API covers users, teams, drafts, attachments, and templates. Sending through Microsoft Graph and the compose screen in the UI are not built yet. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 
 ## Features
 

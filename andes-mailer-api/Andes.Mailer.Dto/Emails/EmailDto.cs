@@ -14,7 +14,7 @@ namespace Andes.Mailer.Dto.Emails;
 /// <param name="Recipients">The recipients, ordered by header (To, Cc, Bcc), then by the order they were entered.</param>
 /// <param name="Attachments">The attachments, oldest first.</param>
 /// <param name="DateCreated">The moment the email was created.</param>
-/// <param name="DateModified">The moment the email last changed, or <see langword="null"/> if never.</param>
+/// <param name="DateModified">The moment the email last changed, or was created if it never changed.</param>
 /// <param name="Version">The row version as base64; send it back to update the email.</param>
 /// <param name="ScheduledFor">When the email is to be sent, or <see langword="null"/> for an email sent at once or not yet sent.</param>
 /// <param name="SentById">The Entra object id of the user who sent or scheduled the email, or <see langword="null"/> for a draft.</param>
@@ -31,7 +31,7 @@ public sealed record EmailDto(
     IReadOnlyList<EmailRecipientDto> Recipients,
     IReadOnlyList<EmailAttachmentDto> Attachments,
     DateTimeOffset DateCreated,
-    DateTimeOffset? DateModified,
+    DateTimeOffset DateModified,
     string Version,
     DateTimeOffset? ScheduledFor,
     Guid? SentById,

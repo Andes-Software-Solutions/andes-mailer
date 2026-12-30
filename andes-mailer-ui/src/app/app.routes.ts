@@ -10,17 +10,33 @@ import { ShellRouteData } from '@core/navigation/route-data.model';
 import { routePaths } from '@core/navigation/route-paths';
 import { unsavedChangesGuard } from '@shared/forms/unsaved-changes-guard';
 
+/** Pages that can hold unsaved edits. */
+const editors: readonly string[] = [
+  routePaths.emailGroups,
+  routePaths.newTemplate,
+  routePaths.teamSettings,
+  routePaths.template,
+];
+
 type PageLoader = () => Promise<Type<unknown>>;
+
+async function templateEditor(): Promise<Type<unknown>> {
+  const m = await import('@features/templates/template-editor');
+  return m.TemplateEditor;
+}
 
 /** The built pages; every other nav item opens the coming-soon placeholder until its feature lands. */
 const pages: Readonly<Partial<Record<string, PageLoader>>> = {
   [routePaths.emailGroups]: () =>
     import('@features/email-groups/email-groups').then((m) => m.EmailGroups),
+  [routePaths.newTemplate]: templateEditor,
   [routePaths.profile]: () => import('@features/profile/profile').then((m) => m.Profile),
   [routePaths.teamMembers]: () =>
     import('@features/team-members/team-members').then((m) => m.TeamMembers),
   [routePaths.teamSettings]: () =>
     import('@features/team-settings/team-settings').then((m) => m.TeamSettings),
+  [routePaths.template]: templateEditor,
+  [routePaths.templates]: () => import('@features/templates/templates').then((m) => m.Templates),
   [routePaths.teams]: () => import('@features/teams/teams').then((m) => m.Teams),
 };
 
@@ -32,10 +48,7 @@ function page(path: string, label: string, permissions?: readonly Permission[]):
     title: `${label} — Andes Mailer`,
     data,
     canActivate: permissions ? [permissionGuard(permissions)] : [],
-    canDeactivate:
-      path === routePaths.teamSettings || path === routePaths.emailGroups
-        ? [unsavedChangesGuard]
-        : [],
+    canDeactivate: editors.includes(path) ? [unsavedChangesGuard] : [],
     loadComponent:
       pages[path] ?? (() => import('@features/coming-soon/coming-soon').then((m) => m.ComingSoon)),
   };
@@ -77,6 +90,9 @@ export const routes: Routes = [
         data: { label: 'Home' } satisfies ShellRouteData,
       },
       ...navItems.map((item) => page(item.path, item.label, item.permissions)),
+      // Before the template route, whose `:id` would match `new` too.
+      page(routePaths.newTemplate, 'New template', ['ManageTeamTemplates']),
+      page(routePaths.template, 'Template', ['ComposeTeamEmails']),
       page(routePaths.profile, 'My profile'),
       page(routePaths.help, 'Help & guides'),
     ],

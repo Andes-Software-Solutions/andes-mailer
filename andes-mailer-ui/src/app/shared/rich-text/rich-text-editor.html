@@ -1,37 +1,29 @@
-<div class="rte">
-  <div class="rte-toolbar" role="toolbar" [attr.aria-label]="label() + ' formatting'">
-    <button
-      type="button"
-      class="btn btn-ghost btn-icon btn-sm"
-      aria-label="Bold"
-      [attr.aria-pressed]="active().bold"
-      [disabled]="disabled() || readonly()"
-      (click)="toggleBold()"
-    >
-      <i class="bi bi-type-bold" aria-hidden="true"></i>
-    </button>
-    <button
-      type="button"
-      class="btn btn-ghost btn-icon btn-sm"
-      aria-label="Italic"
-      [attr.aria-pressed]="active().italic"
-      [disabled]="disabled() || readonly()"
-      (click)="toggleItalic()"
-    >
-      <i class="bi bi-type-italic" aria-hidden="true"></i>
-    </button>
-    <button
-      type="button"
-      class="btn btn-ghost btn-icon btn-sm"
-      aria-label="Insert link"
-      [attr.aria-pressed]="active().link"
-      [attr.aria-expanded]="linkOpen()"
-      [disabled]="disabled() || readonly()"
-      (click)="openLink()"
-    >
-      <i class="bi bi-link-45deg" aria-hidden="true"></i>
-    </button>
-  </div>
+<div class="rte" [class.is-invalid]="invalid() && touched()">
+  @if (groups().length > 0) {
+    <div class="rte-toolbar" role="toolbar" [attr.aria-label]="label() + ' formatting'">
+      @for (group of groups(); track $index) {
+        <div class="rte-group">
+          @for (item of group; track item.id) {
+            <button
+              type="button"
+              class="btn btn-ghost btn-icon btn-sm"
+              [title]="item.label"
+              [attr.aria-label]="item.label"
+              [attr.aria-pressed]="item.active ? active().includes(item.id) : null"
+              [attr.aria-expanded]="item.run ? null : linkOpen()"
+              [attr.tabindex]="item.id === tabStop() ? 0 : -1"
+              [disabled]="!editable() || unavailable().includes(item.id)"
+              (click)="use(item)"
+              (focus)="lastUsed.set(item.id)"
+              (keydown)="onToolbarKey($event)"
+            >
+              <i class="bi" [class]="'bi-' + item.icon" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
 
   @if (linkOpen()) {
     <div class="rte-link">
@@ -50,16 +42,16 @@
       <button
         type="button"
         class="btn btn-primary btn-sm"
-        [disabled]="disabled() || readonly()"
+        [disabled]="!editable()"
         (click)="applyLink()"
       >
         Apply
       </button>
-      @if (active().link) {
+      @if (active().includes('link')) {
         <button
           type="button"
           class="btn btn-outline btn-sm"
-          [disabled]="disabled() || readonly()"
+          [disabled]="!editable()"
           (click)="removeLink()"
         >
           Remove
@@ -69,5 +61,10 @@
     </div>
   }
 
-  <div #surface class="rte-surface"></div>
+  <div class="rte-surface">
+    @if (placeholder() && !value()) {
+      <div class="rte-placeholder" aria-hidden="true">{{ placeholder() }}</div>
+    }
+    <div #surface></div>
+  </div>
 </div>

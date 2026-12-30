@@ -63,11 +63,14 @@ public sealed class RequestLoggingIntegrationTests(SqlServerFixture fixture, Azu
 
     #region Private methods
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddFakeLogging());
+    }
 
     private static HttpClient CreateClient(AndesMailerApiFactory factory, Guid userId)
     {
@@ -91,8 +94,10 @@ public sealed class RequestLoggingIntegrationTests(SqlServerFixture fixture, Azu
         return Assert.Single(RequestRecords(factory));
     }
 
-    private static IEnumerable<FakeLogRecord> RequestRecords(AndesMailerApiFactory factory) =>
-        factory.Services.GetFakeLogCollector().GetSnapshot().Where(r => r.Category == RequestLoggingCategory);
+    private static IEnumerable<FakeLogRecord> RequestRecords(AndesMailerApiFactory factory)
+    {
+        return factory.Services.GetFakeLogCollector().GetSnapshot().Where(r => r.Category == RequestLoggingCategory);
+    }
 
     #endregion
 }

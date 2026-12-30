@@ -14,6 +14,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Users;
 public sealed class PermissionTypeConfiguration : BaseEnumEntityConfiguration<PermissionType, Permissions>
 {
     /// <inheritdoc/>
-    protected override void ConfigureEntity(EntityTypeBuilder<PermissionType> builder) =>
+    protected override void ConfigureEntity(EntityTypeBuilder<PermissionType> builder)
+    {
         builder.ToTable("Permission", SqlSchemas.CoreRef);
+    }
 }

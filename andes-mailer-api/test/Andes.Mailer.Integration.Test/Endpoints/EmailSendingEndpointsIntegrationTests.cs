@@ -187,7 +187,10 @@ public sealed class EmailSendingEndpointsIntegrationTests(SqlServerFixture fixtu
 
     #region Private methods
 
-    private static string EmailPath(Guid teamId, Guid emailId) => $"/api/teams/{teamId}/emails/{emailId}";
+    private static string EmailPath(Guid teamId, Guid emailId)
+    {
+        return $"/api/teams/{teamId}/emails/{emailId}";
+    }
 
     private AndesMailerApiFactory CreateFactory()
     {

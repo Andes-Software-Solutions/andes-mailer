@@ -200,7 +200,10 @@ public sealed class TeamMemberEndpointsIntegrationTests(SqlServerFixture fixture
 
     #region Private methods
 
-    private static string MembersPath(Guid teamId) => $"/api/teams/{teamId}/members";
+    private static string MembersPath(Guid teamId)
+    {
+        return $"/api/teams/{teamId}/members";
+    }
 
     private static async Task<TeamMemberDto> GetMemberAsync(HttpClient client, Guid teamId, Guid userId)
     {
@@ -209,11 +212,14 @@ public sealed class TeamMemberEndpointsIntegrationTests(SqlServerFixture fixture
         return page!.Items.Single(m => m.UserId == userId);
     }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
 
     #endregion
 }

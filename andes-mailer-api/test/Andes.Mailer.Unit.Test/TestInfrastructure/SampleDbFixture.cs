@@ -1,7 +1,10 @@
+using Andes.Mailer.Entity.Users;
 using Andes.Mailer.Repository.Sql.Interceptors;
+using Andes.Mailer.Repository.Sql.Models;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Andes.Mailer.Unit.Test.TestInfrastructure;
@@ -17,7 +20,8 @@ public sealed class SampleDbFixture : IDisposable
         _connection.Open();
         _options = new DbContextOptionsBuilder<SampleDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(new DeactivationInterceptor(Time), new AuditTimestampInterceptor(Time))
+            .ReplaceService<IModelCustomizer, SqliteModelCustomizer>()
+            .AddInterceptors(new DeactivationInterceptor(Time), new AuditStampInterceptor(Time, Actor))
             .Options;
 
         using var ctx = CreateContext();
@@ -26,7 +30,25 @@ public sealed class SampleDbFixture : IDisposable
 
     public FakeTimeProvider Time { get; } = new();
 
-    public SampleDbContext CreateContext() => new(_options);
+    public AuditActor Actor { get; } = new();
 
-    public void Dispose() => _connection.Dispose();
+    public SampleDbContext CreateContext()
+    {
+        return new(_options);
+    }
+
+    public async Task<Guid> AddUserAsync()
+    {
+        await using var ctx = CreateContext();
+        var user = new User { Id = Guid.NewGuid(), FirstName = "Ada", LastName = "Lovelace", Email = $"{Guid.NewGuid():N}@contoso.com" };
+        ctx.Add(user);
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return user.Id;
+    }
+
+    public void Dispose()
+    {
+        _connection.Dispose();
+    }
 }

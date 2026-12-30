@@ -20,11 +20,8 @@ internal sealed class PermissionEndpointFilter(Permissions permission) : IEndpoi
         }
 
         var permissions = httpContext.RequestServices.GetRequiredService<IPermissionService>();
-        if (!await permissions.HasPermissionAsync(userId, _permission, httpContext.RequestAborted))
-        {
-            throw new ForbiddenException($"The {_permission} permission is required.");
-        }
-
-        return await next(context);
+        return !await permissions.HasPermissionAsync(userId, _permission, httpContext.RequestAborted)
+            ? throw new ForbiddenException($"The {_permission} permission is required.")
+            : await next(context);
     }
 }

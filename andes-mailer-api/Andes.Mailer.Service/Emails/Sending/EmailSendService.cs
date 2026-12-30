@@ -244,12 +244,9 @@ public sealed class EmailSendService(AndesMailerDbContext ctx, EmailDispatchSign
     /// <inheritdoc/>
     public async Task<IReadOnlyList<EmailDeliveryDto>> ListDeliveriesAsync(Guid teamId, Guid id, CancellationToken cancellationToken)
     {
-        if (!await _ctx.Emails.AnyAsync(e => e.Id == id && e.TeamId == teamId, cancellationToken))
-        {
-            throw new NotFoundException(NotFoundMessage);
-        }
-
-        return await _ctx.EmailDeliveries
+        return !await _ctx.Emails.AnyAsync(e => e.Id == id && e.TeamId == teamId, cancellationToken)
+            ? throw new NotFoundException(NotFoundMessage)
+            : (IReadOnlyList<EmailDeliveryDto>)await _ctx.EmailDeliveries
             .AsNoTracking()
             .Where(d => d.EmailId == id)
             .OrderBy(d => d.Recipient!.RecipientTypeId)

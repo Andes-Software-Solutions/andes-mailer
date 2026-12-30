@@ -166,7 +166,10 @@ public sealed class DirectoryUserServiceTests
 
     #region Private methods
 
-    private static string Accounts(params string[] accounts) => $$"""{ "value": [{{string.Join(',', accounts)}}] }""";
+    private static string Accounts(params string[] accounts)
+    {
+        return $$"""{ "value": [{{string.Join(',', accounts)}}] }""";
+    }
 
     private static async Task<DirectoryUser?> FindAsync(StubHttpMessageHandler handler, string email)
     {
@@ -177,8 +180,10 @@ public sealed class DirectoryUserServiceTests
     }
 
     // A fresh provider per service, so no cached search leaks from one test into another.
-    private static DirectoryUserService CreateService(GraphServiceClient graph) =>
-        new(graph, new ServiceCollection().AddHybridCache().Services.BuildServiceProvider().GetRequiredService<HybridCache>());
+    private static DirectoryUserService CreateService(GraphServiceClient graph)
+    {
+        return new(graph, new ServiceCollection().AddHybridCache().Services.BuildServiceProvider().GetRequiredService<HybridCache>());
+    }
 
     private static async Task<IReadOnlyList<DirectoryUser>> SearchAsync(StubHttpMessageHandler handler, string query, int limit)
     {

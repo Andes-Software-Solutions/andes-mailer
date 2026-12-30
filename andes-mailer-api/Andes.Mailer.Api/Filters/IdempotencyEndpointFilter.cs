@@ -91,17 +91,14 @@ internal sealed class IdempotencyEndpointFilter(IIdempotencyStore store) : IEndp
             key = key[1..^1];
         }
 
-        if (key.Length is 0 or > IdempotencyHeaders.KeyMaxLength || !key.All(c => c is > ' ' and <= '~'))
-        {
-            throw new ValidationException(
+        return key.Length is 0 or > IdempotencyHeaders.KeyMaxLength || !key.All(c => c is > ' ' and <= '~')
+            ? throw new ValidationException(
             [
                 new ValidationFailure(
                     IdempotencyHeaders.Key,
                     $"Send one {IdempotencyHeaders.Key} of 1 to {IdempotencyHeaders.KeyMaxLength} visible ASCII characters, such as a UUID."),
-            ]);
-        }
-
-        return key;
+            ])
+            : key;
     }
 
     private static string Fingerprint(EndpointFilterInvocationContext context)

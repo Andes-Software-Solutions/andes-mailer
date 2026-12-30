@@ -1,5 +1,6 @@
 using Andes.Mailer.Entity.Base;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Andes.Mailer.Repository.Sql.Configurations.Base;
@@ -19,6 +20,12 @@ public abstract class BaseModifiedEntityConfiguration<T, TKey> : BaseCreatedEnti
         ArgumentNullException.ThrowIfNull(builder);
 
         base.ConfigureBase(builder);
+        builder.Property(e => e.DateModified).IsRequired();
+        builder.HasOne(e => e.ModifiedBy)
+            .WithMany()
+            .HasForeignKey(e => e.ModifiedById)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Property(e => e.Version).IsRowVersion();
     }
 }

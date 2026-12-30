@@ -17,11 +17,15 @@ internal static class TeamEndpoints
 {
     #region Private methods
 
-    private static async Task<Ok<PaginatedResponseDto<TeamSummaryDto>>> ListTeams([AsParameters] ListTeamsActionDto action, ClaimsPrincipal caller, ITeamService teams, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await teams.ListAsync(caller.GetCallerId(), action, cancellationToken));
+    private static async Task<Ok<PaginatedResponseDto<TeamSummaryDto>>> ListTeams([AsParameters] ListTeamsActionDto action, ClaimsPrincipal caller, ITeamService teams, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await teams.ListAsync(caller.GetCallerId(), action, cancellationToken));
+    }
 
-    private static async Task<Ok<TeamDto>> GetTeam(Guid teamId, ITeamService teams, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await teams.GetAsync(teamId, cancellationToken));
+    private static async Task<Ok<TeamDto>> GetTeam(Guid teamId, ITeamService teams, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await teams.GetAsync(teamId, cancellationToken));
+    }
 
     private static async Task<Created<TeamDto>> CreateTeam(CreateTeamActionDto action, ITeamService teams, CancellationToken cancellationToken)
     {
@@ -30,8 +34,10 @@ internal static class TeamEndpoints
         return TypedResults.Created($"/api/teams/{team.Id}", team);
     }
 
-    private static async Task<Ok<TeamDto>> UpdateTeam(Guid teamId, UpdateTeamActionDto action, ClaimsPrincipal caller, ITeamService teams, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await teams.UpdateAsync(caller.GetCallerId(), teamId, action, cancellationToken));
+    private static async Task<Ok<TeamDto>> UpdateTeam(Guid teamId, UpdateTeamActionDto action, ClaimsPrincipal caller, ITeamService teams, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await teams.UpdateAsync(caller.GetCallerId(), teamId, action, cancellationToken));
+    }
 
     private static async Task<NoContent> DeactivateTeam(Guid teamId, ITeamService teams, CancellationToken cancellationToken)
     {

@@ -130,7 +130,10 @@ public sealed class RequestLoggingMiddlewareTests
 
     #region Private methods
 
-    private RequestLoggingMiddleware CreateMiddleware(RequestDelegate next) => new(next, _time, _logger);
+    private RequestLoggingMiddleware CreateMiddleware(RequestDelegate next)
+    {
+        return new(next, _time, _logger);
+    }
 
     private static DefaultHttpContext CreateContext(string path, string? userId)
     {

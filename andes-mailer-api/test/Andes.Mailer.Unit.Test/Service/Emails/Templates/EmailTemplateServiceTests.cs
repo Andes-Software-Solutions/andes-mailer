@@ -205,6 +205,91 @@ public sealed class EmailTemplateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_SortByLastEdited_ReturnsTheNewestChangeFirst()
+    {
+        var team = await _fixture.AddTeamAsync();
+        var author = await _fixture.AddUserAsync("ada@contoso.com");
+        var oldest = await _fixture.AddTemplateAsync(team.Id, author.Id, "Alpha");
+        _fixture.Time.Advance(TimeSpan.FromHours(1));
+        await _fixture.AddTemplateAsync(team.Id, author.Id, "Bravo");
+        _fixture.Time.Advance(TimeSpan.FromHours(1));
+        await using var ctx = _fixture.CreateContext();
+        var service = CreateService(ctx);
+        var action = new ListEmailTemplatesActionDto(Sort: EmailTemplateSorts.LastEdited);
+
+        var before = await service.ListAsync(team.Id, action, TestContext.Current.CancellationToken);
+        var version = (await service.GetAsync(team.Id, oldest.Id, TestContext.Current.CancellationToken)).Version;
+        await service.UpdateAsync(team.Id, oldest.Id, new UpdateEmailTemplateActionDto("Alpha", "Changed", string.Empty, [], version), TestContext.Current.CancellationToken);
+        var after = await service.ListAsync(team.Id, action, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Bravo", "Alpha"], before.Items.Select(t => t.Name));
+        Assert.Equal(["Alpha", "Bravo"], after.Items.Select(t => t.Name));
+    }
+
+    [Theory]
+    [InlineData(" Welcome ", "Welcome")]
+    [InlineData("Quarterly", "Numbers")]
+    [InlineData("payroll")]
+    public async Task ListAsync_Search_MatchesTheNameOrTheSubject(string search, params string[] expected)
+    {
+        var team = await _fixture.AddTeamAsync();
+        var author = await _fixture.AddUserAsync("ada@contoso.com");
+        await using var ctx = _fixture.CreateContext();
+        var service = CreateService(ctx);
+        await service.CreateAsync(team.Id, author.Id, new CreateEmailTemplateActionDto("Welcome", "Hello there", string.Empty, []), TestContext.Current.CancellationToken);
+        await service.CreateAsync(team.Id, author.Id, new CreateEmailTemplateActionDto("Numbers", "Quarterly results", string.Empty, []), TestContext.Current.CancellationToken);
+
+        var page = await service.ListAsync(team.Id, new ListEmailTemplatesActionDto(Search: search), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, page.Items.Select(t => t.Name));
+        Assert.Equal(expected.Length, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task ListAsync_Recipients_PreviewsTheFirstByHeaderAndCountsAll()
+    {
+        var team = await _fixture.AddTeamAsync();
+        var author = await _fixture.AddUserAsync("ada@contoso.com");
+        await CreateTemplateAsync(team.Id, author.Id, new("cc@external.org", RecipientTypes.Cc), new("first@external.org", RecipientTypes.To), new("second@external.org", RecipientTypes.To));
+        await using var ctx = _fixture.CreateContext();
+
+        var page = await CreateService(ctx).ListAsync(team.Id, new ListEmailTemplatesActionDto(), TestContext.Current.CancellationToken);
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal(["first@external.org", "second@external.org"], item.RecipientPreview);
+        Assert.Equal(3, item.RecipientCount);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AnotherUser_NamesThemAsTheLastEditorEvenOnceDeactivated()
+    {
+        var team = await _fixture.AddTeamAsync();
+        var author = await _fixture.AddUserAsync("ada@contoso.com");
+        var editor = await _fixture.AddUserAsync("grace@contoso.com", "Grace", "Hopper");
+        _fixture.Actor.UserId = author.Id;
+        var created = await CreateTemplateAsync(team.Id, author.Id);
+        _fixture.Actor.UserId = editor.Id;
+        await using var ctx = _fixture.CreateContext();
+        var service = CreateService(ctx);
+
+        var updated = await service.UpdateAsync(team.Id, created.Id, new UpdateEmailTemplateActionDto(created.Name, "Second", string.Empty, [], created.Version), TestContext.Current.CancellationToken);
+        await using (var deactivateCtx = _fixture.CreateContext())
+        {
+            deactivateCtx.Remove(await deactivateCtx.Users.SingleAsync(u => u.Id == editor.Id, TestContext.Current.CancellationToken));
+            await deactivateCtx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var reloaded = await service.GetAsync(team.Id, created.Id, TestContext.Current.CancellationToken);
+        var listed = await service.ListAsync(team.Id, new ListEmailTemplatesActionDto(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Ada Lovelace", created.LastEditedByName);
+        Assert.Equal("Ada Lovelace", updated.AuthorName);
+        Assert.Equal("Grace Hopper", updated.LastEditedByName);
+        Assert.Equal("Grace Hopper", reloaded.LastEditedByName);
+        Assert.Equal("Grace Hopper", Assert.Single(listed.Items).LastEditedByName);
+    }
+
+    [Fact]
     public async Task CreateAsync_NameTakenBetweenTheCheckAndTheSave_ThrowsConflict()
     {
         var team = await _fixture.AddTeamAsync();
@@ -378,7 +463,10 @@ public sealed class EmailTemplateServiceTests : IDisposable
         Assert.Equal(1, await readCtx.EmailTemplates.CountAsync(TestContext.Current.CancellationToken));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     // Saves a same-name template through another context just before the service's own save, after its availability check passed.
     private sealed class SameNameRacer(MailerDbFixture fixture, Guid teamId, Guid authorId, string name) : SaveChangesInterceptor
@@ -421,10 +509,15 @@ public sealed class EmailTemplateServiceTests : IDisposable
         };
     }
 
-    private EmailTemplateService CreateService(AndesMailerDbContext ctx) => new(ctx, _store, NullLogger<EmailTemplateService>.Instance);
+    private EmailTemplateService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, _store, NullLogger<EmailTemplateService>.Instance);
+    }
 
-    private Task<EmailTemplateDto> DuplicateAsync(AndesMailerDbContext ctx, Guid teamId, Guid id, Guid authorId, string? name) =>
-        CreateService(ctx).DuplicateAsync(teamId, id, authorId, new DuplicateEmailTemplateActionDto(name), TestContext.Current.CancellationToken);
+    private Task<EmailTemplateDto> DuplicateAsync(AndesMailerDbContext ctx, Guid teamId, Guid id, Guid authorId, string? name)
+    {
+        return CreateService(ctx).DuplicateAsync(teamId, id, authorId, new DuplicateEmailTemplateActionDto(name), TestContext.Current.CancellationToken);
+    }
 
     private async Task<EmailTemplateDto> CreateTemplateAsync(Guid teamId, Guid authorId, params EmailRecipientActionDto[] recipients)
     {

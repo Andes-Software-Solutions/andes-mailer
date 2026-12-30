@@ -47,13 +47,16 @@ public sealed class AuthorizationOperationTransformerTests
 
     #region Private methods
 
-    private static OpenApiOperationTransformerContext CreateContext(List<object> endpointMetadata) => new()
+    private static OpenApiOperationTransformerContext CreateContext(List<object> endpointMetadata)
     {
-        DocumentName = "v1",
-        Description = new ApiDescription { ActionDescriptor = new ActionDescriptor { EndpointMetadata = endpointMetadata } },
-        ApplicationServices = Substitute.For<IServiceProvider>(),
-        Document = new OpenApiDocument(),
-    };
+        return new()
+        {
+            DocumentName = "v1",
+            Description = new ApiDescription { ActionDescriptor = new ActionDescriptor { EndpointMetadata = endpointMetadata } },
+            ApplicationServices = Substitute.For<IServiceProvider>(),
+            Document = new OpenApiDocument(),
+        };
+    }
 
     #endregion
 }

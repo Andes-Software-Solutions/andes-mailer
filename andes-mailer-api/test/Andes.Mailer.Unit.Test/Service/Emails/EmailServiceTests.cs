@@ -584,13 +584,18 @@ public sealed class EmailServiceTests : IDisposable
         await _store.DidNotReceive().DeleteIfExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     // Stands in for a commit whose acknowledgement never arrived: the rows are saved, but the call still fails.
     private sealed class FailAfterCommit : SaveChangesInterceptor
     {
-        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default) =>
+        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
             throw new TimeoutException("The commit was not acknowledged.");
+        }
     }
 
     #region Private methods
@@ -629,11 +634,15 @@ public sealed class EmailServiceTests : IDisposable
         };
     }
 
-    private Task<EmailDto> DuplicateAsync(AndesMailerDbContext ctx, Guid teamId, Guid id, Guid authorId) =>
-        CreateService(ctx).DuplicateAsync(teamId, id, authorId, TestContext.Current.CancellationToken);
+    private Task<EmailDto> DuplicateAsync(AndesMailerDbContext ctx, Guid teamId, Guid id, Guid authorId)
+    {
+        return CreateService(ctx).DuplicateAsync(teamId, id, authorId, TestContext.Current.CancellationToken);
+    }
 
-    private Task<EmailDto> CreateFromTemplateAsync(AndesMailerDbContext ctx, Guid teamId, Guid authorId, Guid templateId) =>
-        CreateService(ctx).CreateFromTemplateAsync(teamId, authorId, new CreateEmailFromTemplateActionDto(templateId), TestContext.Current.CancellationToken);
+    private Task<EmailDto> CreateFromTemplateAsync(AndesMailerDbContext ctx, Guid teamId, Guid authorId, Guid templateId)
+    {
+        return CreateService(ctx).CreateFromTemplateAsync(teamId, authorId, new CreateEmailFromTemplateActionDto(templateId), TestContext.Current.CancellationToken);
+    }
 
     private async Task AddRecipientsAsync(Guid templateId, params (string Address, RecipientTypes Type)[] recipients)
     {
@@ -642,7 +651,10 @@ public sealed class EmailServiceTests : IDisposable
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private EmailService CreateService(AndesMailerDbContext ctx) => new(ctx, _directory, _store, NullLogger<EmailService>.Instance);
+    private EmailService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, _directory, _store, NullLogger<EmailService>.Instance);
+    }
 
     private async Task<EmailDto> CreateDraftAsync(Guid teamId, Guid authorId, params EmailRecipientActionDto[] recipients)
     {

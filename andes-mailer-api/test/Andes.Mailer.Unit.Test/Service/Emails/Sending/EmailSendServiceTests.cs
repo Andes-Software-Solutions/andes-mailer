@@ -239,16 +239,27 @@ public sealed class EmailSendServiceTests : IDisposable
         await Assert.ThrowsAsync<NotFoundException>(() => CreateService(ctx).ListDeliveriesAsync(otherTeam.Id, email.Id, TestContext.Current.CancellationToken));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     #region Private methods
 
-    private EmailSendService CreateService(AndesMailerDbContext ctx) => new(ctx, _signal, _fixture.Time);
+    private EmailSendService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, _signal, _fixture.Time);
+    }
 
-    private static string Version(Email email) => Convert.ToBase64String(email.Version);
+    private static string Version(Email email)
+    {
+        return Convert.ToBase64String(email.Version);
+    }
 
-    private Task<(Guid TeamId, Guid SenderId, Email Email)> SeedDraftAsync(params string[] addresses) =>
-        SeedDraftAsync(EmailStatuses.Draft, "Report", addresses);
+    private Task<(Guid TeamId, Guid SenderId, Email Email)> SeedDraftAsync(params string[] addresses)
+    {
+        return SeedDraftAsync(EmailStatuses.Draft, "Report", addresses);
+    }
 
     private async Task<(Guid TeamId, Guid SenderId, Email Email)> SeedDraftAsync(EmailStatuses status, string subject, params string[] addresses)
     {

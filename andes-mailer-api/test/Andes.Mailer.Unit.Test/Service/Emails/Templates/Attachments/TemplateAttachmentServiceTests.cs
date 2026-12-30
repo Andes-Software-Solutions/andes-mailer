@@ -163,10 +163,11 @@ public sealed class TemplateAttachmentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_Stored_DeletesTheBlobAndDeactivatesTheRow()
+    public async Task DeleteAsync_Stored_DeletesTheBlobAndDeactivatesTheRowForTheCaller()
     {
         var stored = NewAttachment(AttachmentStatuses.Uploaded);
         var (teamId, templateId) = await AddTemplateAsync(stored);
+        _fixture.Actor.UserId = (await _fixture.AddUserAsync("grace@contoso.com")).Id;
         await using var ctx = _fixture.CreateContext();
 
         await CreateService(ctx).DeleteAsync(teamId, templateId, stored.Id, TestContext.Current.CancellationToken);
@@ -175,6 +176,7 @@ public sealed class TemplateAttachmentServiceTests : IDisposable
         await using var readCtx = _fixture.CreateContext();
         var row = await readCtx.EmailTemplateAttachments.IgnoreQueryFilters().SingleAsync(a => a.Id == stored.Id, TestContext.Current.CancellationToken);
         Assert.NotNull(row.DateDeactivated);
+        Assert.Equal(_fixture.Actor.UserId, row.ModifiedById);
         await Assert.ThrowsAsync<NotFoundException>(() => CreateService(readCtx).GetAsync(teamId, templateId, stored.Id, TestContext.Current.CancellationToken));
     }
 
@@ -213,8 +215,10 @@ public sealed class TemplateAttachmentServiceTests : IDisposable
         return (team.Id, template.Id);
     }
 
-    private TemplateAttachmentService CreateService(AndesMailerDbContext ctx) =>
-        new(ctx, new AttachmentLifecycle(_store, _staging, _channel, _quotaLock, _fixture.Time, _options, NullLogger<AttachmentLifecycle>.Instance));
+    private TemplateAttachmentService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, new AttachmentLifecycle(_store, _staging, _channel, _quotaLock, _fixture.Time, _options, NullLogger<AttachmentLifecycle>.Instance), _fixture.Actor);
+    }
 
     private async Task<EmailAttachmentDto> StageAsync(AndesMailerDbContext ctx, Guid teamId, Guid templateId, string fileName, byte[] content)
     {

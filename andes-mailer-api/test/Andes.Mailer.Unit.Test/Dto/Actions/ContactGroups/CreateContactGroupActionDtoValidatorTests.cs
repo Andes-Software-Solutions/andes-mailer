@@ -10,8 +10,10 @@ public sealed class CreateContactGroupActionDtoValidatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("Customers we invoice monthly")]
-    public void Validate_Group_IsValid(string? description) =>
+    public void Validate_Group_IsValid(string? description)
+    {
         Assert.True(_validator.Validate(new CreateContactGroupActionDto("Clients", description, Members("a@fabrikam.com", "b@contoso.com"))).IsValid);
+    }
 
     [Theory]
     [InlineData("")]
@@ -88,7 +90,10 @@ public sealed class CreateContactGroupActionDtoValidatorTests
 
     #region Private methods
 
-    private static ContactGroupMemberActionDto[] Members(params string[] addresses) => [.. addresses.Select(a => new ContactGroupMemberActionDto(a))];
+    private static ContactGroupMemberActionDto[] Members(params string[] addresses)
+    {
+        return [.. addresses.Select(a => new ContactGroupMemberActionDto(a))];
+    }
 
     #endregion
 }

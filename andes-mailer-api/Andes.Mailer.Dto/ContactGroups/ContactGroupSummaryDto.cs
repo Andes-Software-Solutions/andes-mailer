@@ -10,7 +10,7 @@ namespace Andes.Mailer.Dto.ContactGroups;
 /// <param name="MemberPreview">The first members in the order they were entered: the display name, or the address for one outside the directory.</param>
 /// <param name="CreatedByName">The full name of the user who created the group, even after that user is deactivated.</param>
 /// <param name="DateCreated">The moment the group was created.</param>
-/// <param name="DateModified">The moment the group last changed, or <see langword="null"/> if never.</param>
+/// <param name="DateModified">The moment the group last changed, or was created if it never changed.</param>
 public sealed record ContactGroupSummaryDto(
     Guid Id,
     string Name,
@@ -19,4 +19,4 @@ public sealed record ContactGroupSummaryDto(
     IReadOnlyList<string> MemberPreview,
     string CreatedByName,
     DateTimeOffset DateCreated,
-    DateTimeOffset? DateModified);
+    DateTimeOffset DateModified);

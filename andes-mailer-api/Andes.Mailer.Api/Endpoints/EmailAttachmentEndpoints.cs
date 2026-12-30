@@ -19,8 +19,10 @@ internal static class EmailAttachmentEndpoints
         return TypedResults.Accepted($"/api/teams/{teamId}/emails/{emailId}/attachments/{attachment.Id}", attachment);
     }
 
-    private static async Task<Ok<EmailAttachmentDto>> GetAttachment(Guid teamId, Guid emailId, Guid id, IAttachmentService attachments, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await attachments.GetAsync(teamId, emailId, id, cancellationToken));
+    private static async Task<Ok<EmailAttachmentDto>> GetAttachment(Guid teamId, Guid emailId, Guid id, IAttachmentService attachments, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await attachments.GetAsync(teamId, emailId, id, cancellationToken));
+    }
 
     // A download name makes the response Content-Disposition: attachment, so a browser saves the file instead of rendering it in the app's origin.
     private static async Task<FileStreamHttpResult> DownloadAttachment(Guid teamId, Guid emailId, Guid id, IAttachmentService attachments, CancellationToken cancellationToken)

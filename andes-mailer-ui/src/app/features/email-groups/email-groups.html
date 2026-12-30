@@ -115,7 +115,7 @@
           <div class="d-flex align-items-center justify-content-between gap-3 small">
             <app-group-people [group]="group" />
             <span class="text-body-secondary"
-              >Updated {{ group.dateModified ?? group.dateCreated | date: 'mediumDate' }}</span
+              >Updated {{ group.dateModified | date: 'mediumDate' }}</span
             >
           </div>
         </li>
@@ -168,7 +168,7 @@
                   <td>{{ group.createdByName }}</td>
                 }
                 <td class="text-body-secondary text-nowrap">
-                  {{ group.dateModified ?? group.dateCreated | date: 'mediumDate' }}
+                  {{ group.dateModified | date: 'mediumDate' }}
                 </td>
                 @if (store.canManage()) {
                   <td class="text-end">

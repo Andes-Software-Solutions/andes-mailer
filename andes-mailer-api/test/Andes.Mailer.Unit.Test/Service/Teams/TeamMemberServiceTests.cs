@@ -325,11 +325,17 @@ public sealed class TeamMemberServiceTests : IDisposable
         Assert.Equal([Roles.TeamMember, Roles.TeamAdministrator], page.Items.Select(m => m.Role));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     #region Private methods
 
-    private TeamMemberService CreateService(AndesMailerDbContext ctx) => new(ctx, new UserService(ctx, _directory));
+    private TeamMemberService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, new UserService(ctx, _directory));
+    }
 
     private async Task RemoveAsync(Guid teamId, Guid userId)
     {

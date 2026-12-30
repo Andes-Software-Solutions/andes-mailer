@@ -14,7 +14,7 @@ export interface TeamMember {
   readonly role: TeamRole;
   /** When they joined; a returning member keeps their first join date. */
   readonly dateCreated: string;
-  readonly dateModified: string | null;
+  readonly dateModified: string;
   /** The membership's row version; send it back to change the member. */
   readonly version: string;
 }

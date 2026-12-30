@@ -13,6 +13,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Users;
 /// </summary>
 public sealed class UserConfiguration : BaseModifiedEntityConfiguration<User, Guid>
 {
+    private static readonly DateTimeOffset _systemUserCreated = new(2026, 12, 24, 0, 0, 0, TimeSpan.Zero);
+
     /// <inheritdoc/>
     protected override void ConfigureEntity(EntityTypeBuilder<User> builder)
     {
@@ -34,5 +36,19 @@ public sealed class UserConfiguration : BaseModifiedEntityConfiguration<User, Gu
             .WithOne(ur => ur.User)
             .HasForeignKey(ur => ur.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Model data, unlike the first administrator, because operators never change this row and every table's ModifiedById may point
+        // at it. Deactivated, so the filter that hides former users hides it too. An anonymous object, because Version is the store's.
+        builder.HasData(new
+        {
+            SystemUser.Id,
+            FirstName = SystemUser.Name,
+            LastName = string.Empty,
+            SystemUser.Email,
+            DateCreated = _systemUserCreated,
+            DateModified = _systemUserCreated,
+            DateDeactivated = (DateTimeOffset?)_systemUserCreated,
+            ModifiedById = SystemUser.Id,
+        });
     }
 }

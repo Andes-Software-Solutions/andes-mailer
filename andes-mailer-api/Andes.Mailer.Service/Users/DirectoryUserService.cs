@@ -80,12 +80,9 @@ public sealed class DirectoryUserService(GraphServiceClient graph, HybridCache c
             cancellationToken);
 
         var account = response?.Value?.FirstOrDefault();
-        if (account?.Id is null)
-        {
-            return null;
-        }
-
-        return new DirectoryUser(
+        return account?.Id is null
+            ? null
+            : new DirectoryUser(
             Guid.Parse(account.Id),
             FirstNameOf(account, normalized),
             account.Surname ?? string.Empty,
@@ -182,15 +179,19 @@ public sealed class DirectoryUserService(GraphServiceClient graph, HybridCache c
             .Select(a => new DirectoryUser(Guid.Parse(a.Account.Id!), FirstNameOf(a.Account, a.Email!), a.Account.Surname ?? string.Empty, a.Email!))];
     }
 
-    private static bool IsOwnedBy(Microsoft.Graph.Models.User account, string email) =>
-        string.Equals(account.Mail, email, StringComparison.OrdinalIgnoreCase)
+    private static bool IsOwnedBy(Microsoft.Graph.Models.User account, string email)
+    {
+        return string.Equals(account.Mail, email, StringComparison.OrdinalIgnoreCase)
         || string.Equals(account.UserPrincipalName, email, StringComparison.OrdinalIgnoreCase);
+    }
 
     // External accounts often carry only a display name, and some carry nothing, so fall back rather than store an empty first name.
-    private static string FirstNameOf(Microsoft.Graph.Models.User account, string email) =>
-        !string.IsNullOrWhiteSpace(account.GivenName) ? account.GivenName
+    private static string FirstNameOf(Microsoft.Graph.Models.User account, string email)
+    {
+        return !string.IsNullOrWhiteSpace(account.GivenName) ? account.GivenName
         : !string.IsNullOrWhiteSpace(account.DisplayName) ? account.DisplayName
         : email[..email.IndexOf('@', StringComparison.Ordinal)];
+    }
 
     #endregion
 }

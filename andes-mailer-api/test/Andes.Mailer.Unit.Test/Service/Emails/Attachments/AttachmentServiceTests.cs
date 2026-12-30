@@ -227,10 +227,11 @@ public sealed class AttachmentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_Uploaded_DeactivatesRowAndDeletesBlob()
+    public async Task DeleteAsync_Uploaded_DeactivatesRowForTheCallerAndDeletesBlob()
     {
         var attachment = Attachment(10, AttachmentStatuses.Uploaded);
         var (teamId, emailId) = await AddDraftAsync(attachment);
+        _fixture.Actor.UserId = (await _fixture.AddUserAsync("grace@contoso.com")).Id;
         await using var ctx = _fixture.CreateContext();
 
         await CreateService(ctx).DeleteAsync(teamId, emailId, attachment.Id, TestContext.Current.CancellationToken);
@@ -240,6 +241,7 @@ public sealed class AttachmentServiceTests : IDisposable
         await using var readCtx = _fixture.CreateContext();
         var row = await readCtx.EmailAttachments.IgnoreQueryFilters().SingleAsync(a => a.Id == attachment.Id, TestContext.Current.CancellationToken);
         Assert.Equal(_fixture.Time.GetUtcNow(), row.DateDeactivated);
+        Assert.Equal(_fixture.Actor.UserId, row.ModifiedById);
     }
 
     [Fact]
@@ -370,8 +372,10 @@ public sealed class AttachmentServiceTests : IDisposable
         return (team.Id, email.Id);
     }
 
-    private AttachmentService CreateService(AndesMailerDbContext ctx) =>
-        new(ctx, new AttachmentLifecycle(_store, _staging, _channel, _quotaLock, _fixture.Time, _options, NullLogger<AttachmentLifecycle>.Instance));
+    private AttachmentService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, new AttachmentLifecycle(_store, _staging, _channel, _quotaLock, _fixture.Time, _options, NullLogger<AttachmentLifecycle>.Instance), _fixture.Actor);
+    }
 
     private async Task<EmailAttachmentDto> StageAsync(AndesMailerDbContext ctx, Guid teamId, Guid emailId, string fileName, byte[] content)
     {

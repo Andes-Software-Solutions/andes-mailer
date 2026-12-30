@@ -11,7 +11,10 @@ public static class TestCallers
     #region Public static methods
 
     // Unique per call: the suite shares one database, and an active email must be unique.
-    public static string UniqueEmail() => $"user-{Guid.NewGuid():N}@contoso.com";
+    public static string UniqueEmail()
+    {
+        return $"user-{Guid.NewGuid():N}@contoso.com";
+    }
 
     public static async Task<Guid> SeedAsync(SqlServerFixture fixture, Roles? role = null)
     {

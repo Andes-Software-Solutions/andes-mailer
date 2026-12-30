@@ -9,8 +9,10 @@ public sealed class UpdateContactGroupActionDtoValidatorTests
     private readonly UpdateContactGroupActionDtoValidator _validator = new();
 
     [Fact]
-    public void Validate_Group_IsValid() =>
+    public void Validate_Group_IsValid()
+    {
         Assert.True(_validator.Validate(new UpdateContactGroupActionDto("Clients", null, _members, Convert.ToBase64String(new byte[8]))).IsValid);
+    }
 
     [Theory]
     [InlineData("")]

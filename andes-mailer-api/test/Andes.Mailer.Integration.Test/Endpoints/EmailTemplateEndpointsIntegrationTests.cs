@@ -60,6 +60,27 @@ public sealed class EmailTemplateEndpointsIntegrationTests(SqlServerFixture fixt
     }
 
     [Fact]
+    public async Task Template_CreatedChangedAndDeletedByDifferentUsers_RecordsEachOfThem()
+    {
+        var team = await TestCallers.SeedTeamAsync(_fixture);
+        var author = await TestCallers.SeedMemberAsync(_fixture, team, Roles.TeamAdministrator);
+        var editor = await TestCallers.SeedMemberAsync(_fixture, team, Roles.TeamAdministrator);
+        await using var factory = CreateFactory();
+        using var authorClient = TestCallers.CreateClient(factory, author);
+        using var editorClient = TestCallers.CreateClient(factory, editor);
+
+        var template = await CreateTemplateAsync(authorClient, team);
+        var afterCreate = await ReadModifiedByAsync(template.Id);
+        using var update = await editorClient.PutAsJsonAsync($"{TemplatesPath(team)}/{template.Id}", new UpdateEmailTemplateActionDto(template.Name, "Second", string.Empty, [], template.Version), ApiJson.Options, TestContext.Current.CancellationToken);
+        var afterUpdate = await ReadModifiedByAsync(template.Id);
+        using var delete = await authorClient.DeleteAsync(new Uri($"{TemplatesPath(team)}/{template.Id}", UriKind.Relative), TestContext.Current.CancellationToken);
+        var afterDelete = await ReadModifiedByAsync(template.Id);
+
+        Assert.Equal(template.DateCreated, template.DateModified);
+        Assert.Equal((author, editor, author), (afterCreate, afterUpdate, afterDelete));
+    }
+
+    [Fact]
     public async Task CreateTemplate_AdministratorOutsideTheTeam_ReturnsCreated()
     {
         var team = await TestCallers.SeedTeamAsync(_fixture);
@@ -125,6 +146,43 @@ public sealed class EmailTemplateEndpointsIntegrationTests(SqlServerFixture fixt
 
         Assert.Equal(template.Id, Assert.Single(page!.Items).Id);
         Assert.Equal(template.Name, reloaded!.Name);
+    }
+
+    [Fact]
+    public async Task ListTemplates_SearchAndSort_FiltersIgnoringCaseAndNamesTheLastEditor()
+    {
+        var team = await TestCallers.SeedTeamAsync(_fixture);
+        var admin = await TestCallers.SeedMemberAsync(_fixture, team, Roles.TeamAdministrator);
+        await using var factory = CreateFactory();
+        using var client = TestCallers.CreateClient(factory, admin);
+        foreach (var (name, subject) in new[] { ("Alpha", "Quarterly results"), ("Bravo", "Quarterly party"), ("Charlie", "Welcome") })
+        {
+            using var response = await client.PostAsJsonAsync(TemplatesPath(team), new CreateEmailTemplateActionDto(name, subject, string.Empty, []), ApiJson.Options, TestContext.Current.CancellationToken);
+            response.EnsureSuccessStatusCode();
+        }
+
+        var page = await client.GetFromJsonAsync<PaginatedResponseDto<EmailTemplateSummaryDto>>(
+            $"{TemplatesPath(team)}?search=QUARTERLY&sort=LastEdited",
+            ApiJson.Options,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Bravo", "Alpha"], page!.Items.Select(t => t.Name));
+        Assert.All(page.Items, t => Assert.False(string.IsNullOrEmpty(t.LastEditedByName)));
+    }
+
+    [Theory]
+    [InlineData("99")]
+    [InlineData("Newest")]
+    public async Task ListTemplates_UnknownSort_ReturnsBadRequest(string sort)
+    {
+        var team = await TestCallers.SeedTeamAsync(_fixture);
+        var member = await TestCallers.SeedMemberAsync(_fixture, team);
+        await using var factory = CreateFactory();
+        using var client = TestCallers.CreateClient(factory, member);
+
+        using var response = await client.GetAsync(new Uri($"{TemplatesPath(team)}?sort={sort}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -436,12 +494,20 @@ public sealed class EmailTemplateEndpointsIntegrationTests(SqlServerFixture fixt
         return directory;
     }
 
-    private static string TemplatesPath(Guid teamId) => $"/api/teams/{teamId}/templates";
+    private static string TemplatesPath(Guid teamId)
+    {
+        return $"/api/teams/{teamId}/templates";
+    }
 
-    private static string EmailsPath(Guid teamId) => $"/api/teams/{teamId}/emails";
+    private static string EmailsPath(Guid teamId)
+    {
+        return $"/api/teams/{teamId}/emails";
+    }
 
-    private static CreateEmailTemplateActionDto NewTemplate(string? name = null, params EmailRecipientActionDto[] recipients) =>
-        new(name ?? $"Template {Guid.NewGuid():N}", "Monthly report", "<p>Hello</p>", recipients);
+    private static CreateEmailTemplateActionDto NewTemplate(string? name = null, params EmailRecipientActionDto[] recipients)
+    {
+        return new(name ?? $"Template {Guid.NewGuid():N}", "Monthly report", "<p>Hello</p>", recipients);
+    }
 
     private static async Task<EmailTemplateDto> CreateTemplateAsync(HttpClient client, Guid teamId, params EmailRecipientActionDto[] recipients)
     {
@@ -478,11 +544,25 @@ public sealed class EmailTemplateEndpointsIntegrationTests(SqlServerFixture fixt
         throw new TimeoutException("The attachment upload did not settle within 30 seconds.");
     }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private async Task<Guid> ReadModifiedByAsync(Guid templateId)
+    {
+        await using var ctx = _fixture.CreateContext();
+
+        return await ctx.EmailTemplates
+            .IgnoreQueryFilters()
+            .Where(t => t.Id == templateId)
+            .Select(t => t.ModifiedById)
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
 
     #endregion
 }

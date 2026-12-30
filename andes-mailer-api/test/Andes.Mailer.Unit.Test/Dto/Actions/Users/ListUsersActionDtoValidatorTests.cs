@@ -11,8 +11,10 @@ public sealed class ListUsersActionDtoValidatorTests
     [Theory]
     [InlineData(1, 1)]
     [InlineData(MaxPage, 100)]
-    public void Validate_PageWithinBounds_IsValid(int page, int pageSize) =>
+    public void Validate_PageWithinBounds_IsValid(int page, int pageSize)
+    {
         Assert.True(_validator.Validate(new ListUsersActionDto(page, pageSize)).IsValid);
+    }
 
     [Theory]
     [InlineData(0)]

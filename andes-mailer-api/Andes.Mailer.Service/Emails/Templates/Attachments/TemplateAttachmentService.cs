@@ -2,6 +2,7 @@ using Andes.Mailer.Common.Enums;
 using Andes.Mailer.Dto.Emails;
 using Andes.Mailer.Entity.Emails.Templates;
 using Andes.Mailer.Repository.Sql.DbContexts;
+using Andes.Mailer.Repository.Sql.Models;
 using Andes.Mailer.Service.Emails.Attachments;
 using Andes.Mailer.Service.Emails.Attachments.Exceptions;
 using Andes.Mailer.Service.Emails.Attachments.Models;
@@ -74,13 +75,15 @@ public interface ITemplateAttachmentService
 /// </summary>
 /// <param name="ctx">The store.</param>
 /// <param name="lifecycle">Receives, serves, and removes the documents.</param>
-public sealed class TemplateAttachmentService(AndesMailerDbContext ctx, AttachmentLifecycle lifecycle) : ITemplateAttachmentService
+/// <param name="actor">The user recorded as the one who removes a document.</param>
+public sealed class TemplateAttachmentService(AndesMailerDbContext ctx, AttachmentLifecycle lifecycle, AuditActor actor) : ITemplateAttachmentService
 {
     private const string TemplateNotFoundMessage = "The template was not found.";
     private const string AttachmentNotFoundMessage = "The attachment was not found.";
 
     private readonly AndesMailerDbContext _ctx = ctx;
     private readonly AttachmentLifecycle _lifecycle = lifecycle;
+    private readonly AuditActor _actor = actor;
 
     /// <inheritdoc/>
     public async Task<EmailAttachmentDto> StageAsync(Guid teamId, Guid templateId, string fileName, long length, Stream content, CancellationToken cancellationToken)
@@ -149,29 +152,35 @@ public sealed class TemplateAttachmentService(AndesMailerDbContext ctx, Attachme
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(AttachmentNotFoundMessage);
 
-        await _lifecycle.RemoveAsync(_ctx.EmailTemplateAttachments, attachmentId, blobName, cancellationToken);
+        await _lifecycle.RemoveAsync(_ctx.EmailTemplateAttachments, attachmentId, blobName, _actor.UserId, cancellationToken);
     }
 
     #region Private methods
 
-    private IQueryable<EmailTemplateAttachment> TeamAttachments(Guid teamId, Guid templateId, Guid attachmentId) =>
-        _ctx.EmailTemplateAttachments
+    private IQueryable<EmailTemplateAttachment> TeamAttachments(Guid teamId, Guid templateId, Guid attachmentId)
+    {
+        return _ctx.EmailTemplateAttachments
             .AsNoTracking()
             .Where(a => a.Id == attachmentId && a.TemplateId == templateId && a.Template!.TeamId == teamId);
+    }
 
     // Failed attachments hold no storage, so they do not count against the template's total.
-    private Task<long> UsedBytesAsync(Guid templateId, CancellationToken cancellationToken) =>
-        _ctx.EmailTemplateAttachments
+    private Task<long> UsedBytesAsync(Guid templateId, CancellationToken cancellationToken)
+    {
+        return _ctx.EmailTemplateAttachments
             .Where(a => a.TemplateId == templateId && a.StatusId != AttachmentStatuses.Failed)
             .SumAsync(a => a.SizeBytes, cancellationToken);
+    }
 
     // The same attachments the total counts: a failed upload holds nothing, so the document may be sent again.
-    private Task<string?> FindDuplicateDocumentAsync(Guid templateId, byte[] hash, CancellationToken cancellationToken) =>
-        _ctx.EmailTemplateAttachments
+    private Task<string?> FindDuplicateDocumentAsync(Guid templateId, byte[] hash, CancellationToken cancellationToken)
+    {
+        return _ctx.EmailTemplateAttachments
             .AsNoTracking()
             .Where(a => a.TemplateId == templateId && a.StatusId != AttachmentStatuses.Failed && a.ContentHash == hash)
             .Select(a => a.FileName)
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
     #endregion
 }

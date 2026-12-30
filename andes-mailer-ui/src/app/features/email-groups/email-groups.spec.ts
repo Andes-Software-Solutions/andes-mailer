@@ -22,14 +22,14 @@ const summary = {
   memberPreview: ['Ada Brown', 'guest@external.org'],
   createdByName: 'Maria Lopez',
   dateCreated: '2026-11-01T12:00:00Z',
-  dateModified: null,
+  dateModified: '2026-11-01T12:00:00Z',
 };
 const detail = {
   id: summary.id,
   name: summary.name,
   description: summary.description,
   dateCreated: summary.dateCreated,
-  dateModified: null,
+  dateModified: summary.dateCreated,
   version: 'AAAAAAAAB9E=',
   members: [
     { address: 'ada@example.org', displayName: 'Ada Brown', userId: 'user-1' },

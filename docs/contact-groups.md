@@ -73,7 +73,7 @@ Two tables live in the `Core` schema and arrive in the migration `Andes.Mailer.R
 | `Description` | Up to 500 characters. Null when you send nothing or only whitespace. |
 | `CreatedById` | The Entra object id of the user who created the group, a foreign key to `[Core].[User]`. |
 | `DeactivatedById` | The object id of the user who deactivated the group, a foreign key to `[Core].[User]`. Null while the group is active. |
-| `DateCreated`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as [`[Core].[User]`](users-and-permissions.md#coreuser). |
+| `DateCreated`, `ModifiedById`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as [`[Core].[User]`](users-and-permissions.md#coreuser). |
 
 Deactivating the team hides its groups with it (the `TeamDeactivation` query filter), without touching their rows.
 
@@ -87,7 +87,7 @@ Deactivating the team hides its groups with it (the `TeamDeactivation` query fil
 | `Position` | The address's index in the request's `members` array, so the entry order survives a reload. |
 | `AddedById` | The object id of the user who added the address, a foreign key to `[Core].[User]`. |
 | `RemovedById` | The object id of the user who removed the address, a foreign key to `[Core].[User]`. Null while the address is in the group. |
-| `DateCreated`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as above. |
+| `DateCreated`, `ModifiedById`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as above. |
 
 Unlike the recipients of an email or a template, a member is **soft-deleted** when you remove it, so the table keeps the full membership history. A deactivated group hides its members (the `GroupDeactivation` query filter).
 
@@ -132,7 +132,7 @@ All routes need a token with the `access_as_user` scope, like every other endpoi
     { "address": "auditor@outside.example", "userId": null, "displayName": null }
   ],
   "dateCreated": "2026-11-18T23:20:00+00:00",
-  "dateModified": null,
+  "dateModified": "2026-11-18T23:20:00+00:00",
   "version": "AAAAAAAAB9E="
 }
 ```
@@ -164,7 +164,7 @@ Groups are ordered by name, with ties broken by id. The response is the same wra
       "memberPreview": ["Ana Rojas", "auditor@outside.example"],
       "createdByName": "Luis Perez",
       "dateCreated": "2026-11-18T23:20:00+00:00",
-      "dateModified": null
+      "dateModified": "2026-11-18T23:20:00+00:00"
     }
   ],
   "page": 1,
@@ -179,7 +179,7 @@ Groups are ordered by name, with ties broken by id. The response is the same wra
 | `memberPreview` | The first three active members, in the order entered: the display name, or the address for someone outside the directory. |
 | `createdByName` | The full name of the user who created the group, still returned after that user is deactivated. |
 | `dateCreated` | When the group was created. |
-| `dateModified` | When the group last changed, or null if it never has. |
+| `dateModified` | When the group last changed. Never null; it equals `dateCreated` until the first change. |
 
 A page past the end returns an empty `items` array. Read one group with `GET .../contact-groups/{groupId}` to get all its members and its `version`.
 
@@ -246,7 +246,7 @@ Adding back an address that was removed creates a **new row**; the old one stays
 
 ## Use a group in an email
 
-A client can copy a group's addresses into a draft using the API. The UI cannot do this yet, because Compose is not built.
+A client can copy a group's addresses into a draft using the API. The UI cannot do this for a draft yet, because Compose is not built. It does offer groups when you edit a [template's recipients](email-templates.md#recipients-and-email-groups).
 
 1. `GET /api/teams/{teamId}/contact-groups/{groupId}`.
 2. Add each `members[].address` to the email's `recipients` under the header the user picked (`To`, `Cc`, or `Bcc`).
@@ -289,6 +289,6 @@ Existing role holders get the permission through their role; nobody needs a new 
 
 - **Member names do not refresh.** A member's `userId` and `displayName` are set when the address is added, and an address that stays in the group across `PUT` requests keeps them. An address that had no account when you added it keeps `userId` null until you remove it and add it again.
 - **No reactivation or undo.** A deleted (deactivated) group cannot come back; create a new one.
-- **No group picker while composing.** Compose is not built, so the UI cannot add a group to an email.
+- **No group picker while composing.** Compose is not built, so the UI cannot add a group to an email. Only the [template editor](email-templates.md#recipients-and-email-groups) offers groups.
 - **Expanding is the client's job.** A group is not a live reference: an email keeps the addresses it took.
 - **Graph failures return 500.** A Graph outage, a missing consent, or a bad credential surfaces as a 500 from `POST` and `PUT`, not a specific error.

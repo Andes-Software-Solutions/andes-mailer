@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+.dropzone {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px dashed var(--am-border-field);
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+
+  > .bi {
+    color: var(--am-accent);
+    font-size: 1.25rem;
+  }
+
+  &.is-over {
+    border-color: var(--am-teal);
+    background-color: var(--am-accent-bg);
+  }
+}
+
+.att {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+
+  > .bi {
+    color: var(--am-icon);
+  }
+
+  &.is-error {
+    border-color: var(--bs-danger-border-subtle);
+    background-color: var(--bs-danger-bg-subtle);
+  }
+}
+
+.att-main {
+  min-width: 0;
+}

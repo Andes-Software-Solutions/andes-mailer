@@ -129,7 +129,7 @@ describe('Teams', () => {
       memberCount: 0,
       administratorCount: 0,
       dateCreated: '2026-11-23T10:00:00Z',
-      dateModified: null,
+      dateModified: '2026-11-23T10:00:00Z',
       version: 'AAAAAAAAB9E=',
     };
     request.flush(created, { status: 201, statusText: 'Created' });

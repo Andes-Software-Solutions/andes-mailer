@@ -1,0 +1,295 @@
+@let result = store.result();
+<div class="page-head">
+  <div class="ph-title">
+    <h1 class="d-flex align-items-center gap-2 mb-1">
+      Templates
+      @if (result) {
+        <span class="badge rounded-pill badge-neutral fs-6">{{ result.totalCount }}</span>
+      }
+    </h1>
+    @if (store.team(); as team) {
+      <p class="mb-0 text-body-secondary">Reusable emails for {{ team.name }}.</p>
+    }
+  </div>
+  @if (store.team()) {
+    <div class="filters flex-grow-1 justify-content-end">
+      <label class="input-icon search">
+        <span class="visually-hidden">Search templates</span>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input
+          type="search"
+          class="form-control"
+          placeholder="Search templates"
+          maxlength="100"
+          [value]="store.search()"
+          (input)="onSearch($event)"
+        />
+      </label>
+      <select
+        class="form-select sort"
+        aria-label="Sort"
+        [value]="store.sort()"
+        (change)="onSort($event)"
+      >
+        <option value="LastEdited">Sort: Last edited</option>
+        <option value="Name">Sort: Name A–Z</option>
+      </select>
+      @if (store.canManage()) {
+        <a class="btn btn-primary" [routerLink]="newLink">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> New template
+        </a>
+      }
+    </div>
+  }
+</div>
+
+@if (!store.team()) {
+  <app-empty-state
+    icon="people"
+    title="No team selected"
+    text="Choose a team to see its templates."
+  />
+} @else if (store.loadError(); as error) {
+  <div class="alert alert-danger" role="alert">
+    <span class="flex-grow-1">{{ error }}</span>
+    <button class="btn btn-outline btn-sm" type="button" (click)="store.reload()">Try again</button>
+  </div>
+} @else if (!result || (store.loading() && result.items.length === 0)) {
+  <section class="card" aria-busy="true" aria-label="Loading templates">
+    @for (row of [1, 2, 3, 4, 5]; track row) {
+      <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+        <span class="sk w-25"></span><span class="sk"></span><span class="sk ms-auto"></span>
+      </div>
+    }
+  </section>
+} @else {
+  @if (result.items.length === 0) {
+    <section class="card">
+      @if (store.query() || result.page > 1) {
+        <app-empty-state
+          icon="search"
+          [title]="
+            store.query()
+              ? 'No templates match “' + store.query() + '”'
+              : 'No templates on this page'
+          "
+          [text]="store.query() ? 'Try a different word, or search by subject.' : ''"
+        >
+          <button type="button" class="btn btn-outline" (click)="store.clearSearch()">
+            {{ store.query() ? 'Clear search' : 'Show all templates' }}
+          </button>
+        </app-empty-state>
+      } @else {
+        <app-empty-state
+          icon="layout-text-window-reverse"
+          title="No templates yet"
+          [text]="
+            store.canManage()
+              ? 'Save an email you send often as a template, so nobody has to write it again.'
+              : 'Templates your team administrators create will appear here.'
+          "
+        >
+          @if (store.canManage()) {
+            <a class="btn btn-primary" [routerLink]="newLink">New template</a>
+          }
+        </app-empty-state>
+      }
+    </section>
+  } @else if (phone()) {
+    <ul
+      class="list-gap list-unstyled mb-0"
+      aria-label="Templates"
+      [attr.aria-busy]="store.loading() || null"
+    >
+      @for (template of result.items; track template.id) {
+        <li class="mcard">
+          <div class="d-flex gap-2 align-items-start">
+            <div class="flex-grow-1 text-break">
+              <a class="template-name" [routerLink]="[listLink, template.id]">{{
+                template.name
+              }}</a>
+              @if (template.id === store.newId()) {
+                <span class="badge badge-admin ms-1">New</span>
+              }
+              <div class="small text-body-secondary">
+                {{ template.subject || 'No subject' }}
+              </div>
+            </div>
+            @if (store.canManage()) {
+              <app-template-actions
+                [name]="template.name"
+                [actions]="actions()"
+                (chosen)="act($event, template)"
+              />
+            }
+          </div>
+          <div class="d-flex justify-content-between gap-3 small text-body-secondary">
+            <span class="text-truncate">{{ recipients(template) || 'No recipients' }}</span>
+            <span class="text-nowrap">{{ template.dateModified | date: 'mediumDate' }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+  } @else {
+    <section class="card">
+      <div class="tbl-wrap">
+        <table class="tbl" aria-label="Templates" [attr.aria-busy]="store.loading() || null">
+          <thead>
+            <tr>
+              <th scope="col">Template</th>
+              <th scope="col">Recipients</th>
+              @if (!tablet()) {
+                <th scope="col">Files</th>
+              }
+              <th scope="col">Last edited</th>
+              @if (store.canManage()) {
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              }
+              @if (tablet()) {
+                <th scope="col"><span class="visually-hidden">Details</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (template of result.items; track template.id) {
+              <tr [class.is-new]="template.id === store.newId()">
+                <td class="text-break">
+                  <a class="template-name" [routerLink]="[listLink, template.id]">{{
+                    template.name
+                  }}</a>
+                  @if (template.id === store.newId()) {
+                    <span class="badge badge-admin ms-1">New</span>
+                  }
+                  <div class="small text-body-secondary">
+                    {{ template.subject || 'No subject' }}
+                  </div>
+                </td>
+                <td class="text-break">
+                  @if (template.recipientCount > 0) {
+                    {{ recipients(template) }}
+                  } @else {
+                    <span class="text-body-secondary">None saved</span>
+                  }
+                </td>
+                @if (!tablet()) {
+                  <td>
+                    @if (template.attachmentCount > 0) {
+                      <i class="bi bi-paperclip" aria-hidden="true"></i>
+                      {{ template.attachmentCount }}
+                    } @else {
+                      <span class="text-body-secondary" aria-hidden="true">—</span>
+                      <span class="visually-hidden">None</span>
+                    }
+                  </td>
+                }
+                <td class="text-nowrap">
+                  {{ template.dateModified | date: 'mediumDate' }}
+                  <div class="small text-body-secondary">by {{ template.lastEditedByName }}</div>
+                </td>
+                @if (store.canManage()) {
+                  <td>
+                    <div class="d-flex justify-content-end align-items-center gap-1">
+                      @if (!tablet()) {
+                        <a
+                          class="btn btn-ghost btn-icon btn-sm quick"
+                          title="Edit"
+                          [attr.aria-label]="'Edit ' + template.name"
+                          [routerLink]="[listLink, template.id]"
+                        >
+                          <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </a>
+                        @if (store.canDuplicate()) {
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-icon btn-sm quick"
+                            title="Duplicate"
+                            [attr.aria-label]="'Duplicate ' + template.name"
+                            (click)="duplicate(template)"
+                          >
+                            <i class="bi bi-copy" aria-hidden="true"></i>
+                          </button>
+                        }
+                      }
+                      <app-template-actions
+                        [name]="template.name"
+                        [actions]="actions()"
+                        (chosen)="act($event, template)"
+                      />
+                    </div>
+                  </td>
+                }
+                @if (tablet()) {
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon btn-sm"
+                      [attr.aria-label]="'Show more about ' + template.name"
+                      [attr.aria-expanded]="expanded() === template.id"
+                      (click)="toggleExpanded(template)"
+                    >
+                      <i
+                        class="bi"
+                        [class.bi-chevron-down]="expanded() !== template.id"
+                        [class.bi-chevron-up]="expanded() === template.id"
+                        aria-hidden="true"
+                      ></i>
+                    </button>
+                  </td>
+                }
+              </tr>
+              @if (tablet() && expanded() === template.id) {
+                <tr class="row-expand">
+                  <td [attr.colspan]="store.canManage() ? 5 : 4">
+                    <span class="t-micro me-2">Files</span>
+                    {{ template.attachmentCount || 'None' }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  @if (result.totalCount > result.pageSize) {
+    <nav aria-label="Template pages" class="d-flex justify-content-center align-items-center gap-3">
+      <!-- aria-disabled, because a disabled button drops the focus of whoever just pressed it. -->
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        [class.disabled]="result.page === 1"
+        [attr.aria-disabled]="result.page === 1 || null"
+        (click)="store.goTo(result.page - 1)"
+      >
+        Previous
+      </button>
+      <span aria-live="polite">Page {{ result.page }}</span>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        [class.disabled]="result.page * result.pageSize >= result.totalCount"
+        [attr.aria-disabled]="result.page * result.pageSize >= result.totalCount || null"
+        (click)="store.goTo(result.page + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+}
+
+@if (deleting(); as template) {
+  <app-confirm-dialog
+    heading="Delete this template?"
+    confirmLabel="Delete template"
+    tone="danger"
+    [busy]="store.saving()"
+    (confirmed)="confirmDelete(template)"
+    (cancelled)="deleting.set(null)"
+  >
+    “{{ template.name }}” will be deleted for everyone in {{ store.team()?.name }}. Emails already
+    started from it aren’t affected. This can’t be undone.
+    @if (deleteError(); as message) {
+      <div role="alert" class="text-danger mt-2">{{ message }}</div>
+    }
+  </app-confirm-dialog>
+}

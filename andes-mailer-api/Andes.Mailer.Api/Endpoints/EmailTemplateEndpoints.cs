@@ -16,11 +16,15 @@ internal static class EmailTemplateEndpoints
 {
     #region Private methods
 
-    private static async Task<Ok<PaginatedResponseDto<EmailTemplateSummaryDto>>> ListEmailTemplates(Guid teamId, [AsParameters] ListEmailTemplatesActionDto action, IEmailTemplateService templates, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await templates.ListAsync(teamId, action, cancellationToken));
+    private static async Task<Ok<PaginatedResponseDto<EmailTemplateSummaryDto>>> ListEmailTemplates(Guid teamId, [AsParameters] ListEmailTemplatesActionDto action, IEmailTemplateService templates, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await templates.ListAsync(teamId, action, cancellationToken));
+    }
 
-    private static async Task<Ok<EmailTemplateDto>> GetEmailTemplate(Guid teamId, Guid id, IEmailTemplateService templates, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await templates.GetAsync(teamId, id, cancellationToken));
+    private static async Task<Ok<EmailTemplateDto>> GetEmailTemplate(Guid teamId, Guid id, IEmailTemplateService templates, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await templates.GetAsync(teamId, id, cancellationToken));
+    }
 
     private static async Task<Created<EmailTemplateDto>> CreateEmailTemplate(Guid teamId, CreateEmailTemplateActionDto action, ClaimsPrincipal caller, IEmailTemplateService templates, CancellationToken cancellationToken)
     {
@@ -29,8 +33,10 @@ internal static class EmailTemplateEndpoints
         return TypedResults.Created($"/api/teams/{teamId}/templates/{template.Id}", template);
     }
 
-    private static async Task<Ok<EmailTemplateDto>> UpdateEmailTemplate(Guid teamId, Guid id, UpdateEmailTemplateActionDto action, IEmailTemplateService templates, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await templates.UpdateAsync(teamId, id, action, cancellationToken));
+    private static async Task<Ok<EmailTemplateDto>> UpdateEmailTemplate(Guid teamId, Guid id, UpdateEmailTemplateActionDto action, IEmailTemplateService templates, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await templates.UpdateAsync(teamId, id, action, cancellationToken));
+    }
 
     private static async Task<Created<EmailTemplateDto>> DuplicateEmailTemplate(Guid teamId, Guid id, DuplicateEmailTemplateActionDto action, ClaimsPrincipal caller, IEmailTemplateService templates, CancellationToken cancellationToken)
     {
@@ -61,7 +67,7 @@ internal static class EmailTemplateEndpoints
         group.MapGet("/", ListEmailTemplates)
             .AddEndpointFilter<ValidationEndpointFilter<ListEmailTemplatesActionDto>>()
             .WithName(nameof(ListEmailTemplates))
-            .WithSummary("Lists one page of a team's email templates, ordered by name.")
+            .WithSummary("Lists one page of a team's email templates, ordered by name or by when each last changed.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);

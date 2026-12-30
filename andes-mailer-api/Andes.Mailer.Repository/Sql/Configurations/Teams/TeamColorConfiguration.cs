@@ -14,6 +14,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Teams;
 public sealed class TeamColorConfiguration : BaseEnumEntityConfiguration<TeamColor, TeamColors>
 {
     /// <inheritdoc/>
-    protected override void ConfigureEntity(EntityTypeBuilder<TeamColor> builder) =>
+    protected override void ConfigureEntity(EntityTypeBuilder<TeamColor> builder)
+    {
         builder.ToTable("TeamColor", SqlSchemas.CoreRef);
+    }
 }

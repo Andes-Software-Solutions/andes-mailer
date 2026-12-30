@@ -57,12 +57,9 @@ internal sealed class IdempotencyStore(TimeProvider time, IOptions<IdempotencyOp
 
             if (_entries.TryGetValue(key, out var entry))
             {
-                if (!string.Equals(entry.Fingerprint, fingerprint, StringComparison.Ordinal))
-                {
-                    return new IdempotencyLookup(IdempotencyOutcomes.Mismatch);
-                }
-
-                return entry.IsComplete
+                return !string.Equals(entry.Fingerprint, fingerprint, StringComparison.Ordinal)
+                    ? new IdempotencyLookup(IdempotencyOutcomes.Mismatch)
+                    : entry.IsComplete
                     ? new IdempotencyLookup(IdempotencyOutcomes.Completed, entry.Result)
                     : new IdempotencyLookup(IdempotencyOutcomes.InProgress);
             }
@@ -101,10 +98,12 @@ internal sealed class IdempotencyStore(TimeProvider time, IOptions<IdempotencyOp
     #region Private methods
 
     // Matched by reservation, so a request can only complete or free the entry it reserved itself.
-    private bool TryGetPending(string key, Guid reservation, [NotNullWhen(true)] out IdempotencyEntry? entry) =>
-        _entries.TryGetValue(key, out entry)
+    private bool TryGetPending(string key, Guid reservation, [NotNullWhen(true)] out IdempotencyEntry? entry)
+    {
+        return _entries.TryGetValue(key, out entry)
         && !entry.IsComplete
         && entry.Reservation == reservation;
+    }
 
     // A full scan is fine at this size: a handful of users, each writing a few times a minute. A running entry never expires:
     // expiring it would let a retry run the write while the first request still is, and the filter always completes or frees

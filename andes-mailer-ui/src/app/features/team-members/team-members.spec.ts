@@ -19,7 +19,7 @@ const self: TeamMember = {
   email: 'maria.lopez@example.com',
   role: 'TeamAdministrator',
   dateCreated: '2026-11-01T10:00:00Z',
-  dateModified: null,
+  dateModified: '2026-11-01T10:00:00Z',
   version: 'AAAAAAAAB9E=',
 };
 

@@ -17,11 +17,13 @@ internal static class IdempotencyEndpointExtensions
     /// </remarks>
     /// <param name="builder">The endpoint to change.</param>
     /// <returns>The same builder, for chaining.</returns>
-    public static RouteHandlerBuilder WithIdempotency(this RouteHandlerBuilder builder) =>
-        builder
+    public static RouteHandlerBuilder WithIdempotency(this RouteHandlerBuilder builder)
+    {
+        return builder
             .AddEndpointFilter<IdempotencyEndpointFilter>()
             .WithMetadata(IdempotentEndpointMetadata.Instance)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
 
     #endregion
 }

@@ -112,7 +112,7 @@
           <p class="text-break">{{ group.description }}</p>
         }
         <p class="small text-body-secondary">
-          Last updated {{ group.dateModified ?? group.dateCreated | date: 'mediumDate' }}
+          Last updated {{ group.dateModified | date: 'mediumDate' }}
         </p>
       }
       <div class="d-flex justify-content-between align-items-center gap-2 mb-2">

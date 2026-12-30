@@ -1,16 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ContactGroupMember } from '@core/api/contact-group.model';
 import { ProblemDetails } from '@core/api/problem-details.model';
+import { parseAddresses } from '@shared/email-addresses/parse-addresses';
 
 /** Mirrors the API's limits (`ContactGroupLimits`). */
 export const NAME_MAX = 100;
 export const DESCRIPTION_MAX = 500;
 export const MEMBERS_MAX = 500;
-const ADDRESS_MAX = 256;
-
-// Catches typing mistakes only; the API decides what a valid address is.
-const ATOMS = String.raw`[^\s@.<>()[\]",:;\\]+(\.[^\s@.<>()[\]",:;\\]+)*`;
-const ADDRESS = new RegExp(`^${ATOMS}@${ATOMS}$`);
 
 export interface AddResult {
   readonly members: readonly ContactGroupMember[];
@@ -26,49 +22,20 @@ export function addAddresses(
   text: string,
   displayName: string | null = null,
 ): AddResult {
-  const seen = new Set(current.map((member) => member.address));
-  const members = [...current];
-  const invalid: string[] = [];
-  const overflow: string[] = [];
-  let duplicates = 0;
+  const parsed = parseAddresses(text, {
+    taken: current.map((member) => member.address),
+    room: MEMBERS_MAX - current.length,
+    fullMessage: `Groups hold up to ${MEMBERS_MAX} people.`,
+  });
 
-  for (const entry of text.split(/[,;\r\n]+/)) {
-    const typed = entry.trim();
-    const address = typed.toLowerCase();
-
-    if (!typed) {
-      continue;
-    }
-
-    if (address.length > ADDRESS_MAX || !ADDRESS.test(address)) {
-      invalid.push(typed);
-    } else if (seen.has(address)) {
-      duplicates++;
-    } else if (members.length === MEMBERS_MAX) {
-      overflow.push(typed);
-    } else {
-      seen.add(address);
-      members.push({ address, displayName, userId: null });
-    }
-  }
-
-  const messages: string[] = [];
-
-  if (invalid.length > 0) {
-    messages.push(`Check these addresses: ${invalid.join(', ')}.`);
-  }
-
-  if (duplicates > 0) {
-    messages.push(`Skipped ${duplicates} duplicate${duplicates === 1 ? '' : 's'}.`);
-  }
-
-  if (overflow.length > 0) {
-    messages.push(
-      `Groups hold up to ${MEMBERS_MAX} people. ${overflow.length} could not be added.`,
-    );
-  }
-
-  return { members, rejected: [...invalid, ...overflow], message: messages.join(' ') };
+  return {
+    members: [
+      ...current,
+      ...parsed.added.map((address) => ({ address, displayName, userId: null })),
+    ],
+    rejected: parsed.rejected,
+    message: parsed.message,
+  };
 }
 
 /**

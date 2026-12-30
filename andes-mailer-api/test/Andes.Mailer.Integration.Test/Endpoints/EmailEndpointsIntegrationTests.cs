@@ -248,13 +248,19 @@ public sealed class EmailEndpointsIntegrationTests(SqlServerFixture fixture, Azu
 
     #region Private methods
 
-    private static string EmailsPath(Guid teamId) => $"/api/teams/{teamId}/emails";
+    private static string EmailsPath(Guid teamId)
+    {
+        return $"/api/teams/{teamId}/emails";
+    }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
 
     private async Task<EmailDto> CreateDraftAsync(AndesMailerApiFactory factory, Guid teamId, Guid callerId, params EmailRecipientActionDto[] recipients)
     {

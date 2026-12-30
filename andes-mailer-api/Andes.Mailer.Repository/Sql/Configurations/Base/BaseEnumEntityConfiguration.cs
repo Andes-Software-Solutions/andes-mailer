@@ -49,8 +49,10 @@ public abstract class BaseEnumEntityConfiguration<TEntity, TEnum> : IEntityTypeC
 
     #region Private methods
 
-    private static string? DescriptionOf(TEnum value) =>
-        typeof(TEnum).GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description;
+    private static string? DescriptionOf(TEnum value)
+    {
+        return typeof(TEnum).GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description;
+    }
 
     #endregion
 }

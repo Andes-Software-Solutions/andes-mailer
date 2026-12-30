@@ -735,6 +735,44 @@ legend.form-label {
   p {
     margin: 0;
   }
+
+  // A whole message rather than a few lines, spaced the way mail clients space it.
+  &.rte-message {
+    min-height: 16rem;
+
+    > * {
+      margin: 0 0 0.75rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+    }
+
+    h3 {
+      font-size: 1.0625rem;
+    }
+
+    // Bootstrap's own sizes would put these above h3.
+    h4,
+    h5,
+    h6 {
+      font-size: 0.9375rem;
+    }
+
+    blockquote {
+      padding-left: 0.875rem;
+      border-left: 3px solid var(--bs-border-color);
+      color: var(--bs-secondary-color);
+    }
+  }
+
+  &.rte-message[contenteditable='false'] {
+    min-height: 0;
+  }
 }
 
 // Floats over the bottom of a form while it has unsaved changes.

@@ -24,7 +24,7 @@ const suggestions = [
 class Host {
   readonly frozen = signal(false);
   readonly model = signal({ mailbox: '' });
-  readonly form = form(this.model, (path) => readonly(path.mailbox, () => this.frozen()));
+  readonly form = form(this.model, (path) => readonly(path.mailbox, { when: () => this.frozen() }));
   readonly lookups = vi.fn<EmailSuggester>(() => of(suggestions));
   readonly suggest = signal<EmailSuggester>(this.lookups);
   readonly picked = vi.fn<(suggestion: EmailSuggestion) => void>();

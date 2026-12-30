@@ -69,21 +69,29 @@ public sealed class AttachmentStagingArea(IOptions<AttachmentUploadOptions> opti
     /// </summary>
     /// <param name="attachmentId">The id of the attachment the file belongs to.</param>
     /// <returns>A stream over the file; the caller disposes it.</returns>
-    public Stream OpenRead(Guid attachmentId) =>
-        new FileStream(PathOf(attachmentId), FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920, useAsync: true);
+    public Stream OpenRead(Guid attachmentId)
+    {
+        return new FileStream(PathOf(attachmentId), FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920, useAsync: true);
+    }
 
     /// <summary>
     /// Determines whether a staged file exists.
     /// </summary>
     /// <param name="attachmentId">The id of the attachment the file belongs to.</param>
     /// <returns><see langword="true"/> if the file is staged; otherwise, <see langword="false"/>.</returns>
-    public bool Exists(Guid attachmentId) => File.Exists(PathOf(attachmentId));
+    public bool Exists(Guid attachmentId)
+    {
+        return File.Exists(PathOf(attachmentId));
+    }
 
     /// <summary>
     /// Deletes a staged file if it exists.
     /// </summary>
     /// <param name="attachmentId">The id of the attachment the file belongs to.</param>
-    public void Delete(Guid attachmentId) => File.Delete(PathOf(attachmentId));
+    public void Delete(Guid attachmentId)
+    {
+        File.Delete(PathOf(attachmentId));
+    }
 
     /// <summary>
     /// Lists the attachments whose file was staged before a moment.
@@ -92,13 +100,9 @@ public sealed class AttachmentStagingArea(IOptions<AttachmentUploadOptions> opti
     /// <returns>The attachment ids; files whose name is not an id are skipped.</returns>
     public IReadOnlyList<Guid> ListStagedBefore(DateTimeOffset before)
     {
-        if (!Directory.Exists(_directory))
-        {
-            return [];
-        }
-
-        return
-        [
+        return !Directory.Exists(_directory)
+            ? []
+            : [
             .. new DirectoryInfo(_directory)
                 .EnumerateFiles()
                 .Where(f => f.LastWriteTimeUtc < before.UtcDateTime)
@@ -110,7 +114,10 @@ public sealed class AttachmentStagingArea(IOptions<AttachmentUploadOptions> opti
     #region Private methods
 
     // The id alone, never the client's file name, so nothing the client sends can steer the path.
-    private string PathOf(Guid attachmentId) => Path.Join(_directory, attachmentId.ToString("N"));
+    private string PathOf(Guid attachmentId)
+    {
+        return Path.Join(_directory, attachmentId.ToString("N"));
+    }
 
     #endregion
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Linq.Expressions;
 
 using Andes.Mailer.Common.Constants;
+using Andes.Mailer.Common.Constants.Users;
 using Andes.Mailer.Common.Enums;
 using Andes.Mailer.Entity.Emails;
 using Andes.Mailer.Repository.Sql.DbContexts;
@@ -177,7 +178,8 @@ public sealed partial class EmailDispatchProcessor(
                 s => s.SetProperty(d => d.StatusId, DeliveryStatuses.Failed)
                     .SetProperty(d => d.LeaseExpiresAt, (DateTimeOffset?)null)
                     .SetProperty(d => d.LastError, InterruptedReason)
-                    .SetProperty(d => d.DateModified, now),
+                    .SetProperty(d => d.DateModified, now)
+                    .SetProperty(d => d.ModifiedById, SystemUser.Id),
                 cancellationToken);
         if (failed > 0)
         {
@@ -190,7 +192,9 @@ public sealed partial class EmailDispatchProcessor(
         var promoted = await ctx.Emails
             .Where(e => e.StatusId == EmailStatuses.Scheduled && e.ScheduledFor <= now)
             .ExecuteUpdateAsync(
-                s => s.SetProperty(e => e.StatusId, EmailStatuses.Sending).SetProperty(e => e.DateModified, now),
+                s => s.SetProperty(e => e.StatusId, EmailStatuses.Sending)
+                    .SetProperty(e => e.DateModified, now)
+                    .SetProperty(e => e.ModifiedById, SystemUser.Id),
                 cancellationToken);
         if (promoted > 0)
         {
@@ -198,8 +202,9 @@ public sealed partial class EmailDispatchProcessor(
         }
     }
 
-    private Task<List<DueDelivery>> FindDueAsync(AndesMailerDbContext ctx, DateTimeOffset now, CancellationToken cancellationToken) =>
-        ctx.EmailDeliveries
+    private Task<List<DueDelivery>> FindDueAsync(AndesMailerDbContext ctx, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        return ctx.EmailDeliveries
             .AsNoTracking()
             .Where(IsDue(now))
             .Where(d => d.Email!.StatusId == EmailStatuses.Sending && d.Email.Team!.DateDeactivated == null)
@@ -208,6 +213,7 @@ public sealed partial class EmailDispatchProcessor(
             .Take(_options.BatchSize)
             .Select(d => new DueDelivery(d.Id, d.Email!.Team!.ServiceAccountId))
             .ToListAsync(cancellationToken);
+    }
 
     // Pending and due, or claimed by a run whose lease ran out with claims to spare. A delivery with a draft gets one claim beyond its
     // attempts: its last send may have gone out, so that claim only checks the draft before the delivery is settled.
@@ -260,7 +266,8 @@ public sealed partial class EmailDispatchProcessor(
                 s => s.SetProperty(d => d.StatusId, DeliveryStatuses.Sending)
                     .SetProperty(d => d.LeaseExpiresAt, lease)
                     .SetProperty(d => d.AttemptCount, d => d.AttemptCount + 1)
-                    .SetProperty(d => d.DateModified, now),
+                    .SetProperty(d => d.DateModified, now)
+                    .SetProperty(d => d.ModifiedById, SystemUser.Id),
                 cancellationToken);
         if (claimed != 1)
         {
@@ -477,8 +484,9 @@ public sealed partial class EmailDispatchProcessor(
         }
     }
 
-    private static Task<DeliveryJob?> LoadJobAsync(AndesMailerDbContext ctx, Guid deliveryId, CancellationToken cancellationToken) =>
-        ctx.EmailDeliveries
+    private static Task<DeliveryJob?> LoadJobAsync(AndesMailerDbContext ctx, Guid deliveryId, CancellationToken cancellationToken)
+    {
+        return ctx.EmailDeliveries
             .AsNoTracking()
             .Where(d => d.Id == deliveryId && d.Email!.Team!.DateDeactivated == null)
             .Select(d => new DeliveryJob(
@@ -498,6 +506,7 @@ public sealed partial class EmailDispatchProcessor(
                         .Select(a => new OutgoingAttachment(a.FileName, a.ContentType, a.SizeBytes, a.BlobName))
                         .ToList())))
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
     // Writes only while this run still holds the claim, so a run whose lease ran out never overwrites the run that took over.
     private async Task<bool> SettleAsync(
@@ -515,26 +524,33 @@ public sealed partial class EmailDispatchProcessor(
                 s =>
                 {
                     set(s);
-                    s.SetProperty(d => d.DateModified, modified);
+                    s.SetProperty(d => d.DateModified, modified)
+                        .SetProperty(d => d.ModifiedById, SystemUser.Id);
                 },
                 cancellationToken);
 
         return updated == 1;
     }
 
-    private void Sent(UpdateSettersBuilder<EmailDelivery> s) =>
+    private void Sent(UpdateSettersBuilder<EmailDelivery> s)
+    {
         s.SetProperty(d => d.StatusId, DeliveryStatuses.Sent)
             .SetProperty(d => d.LeaseExpiresAt, (DateTimeOffset?)null)
             .SetProperty(d => d.DateSent, _time.GetUtcNow())
             .SetProperty(d => d.LastError, (string?)null);
+    }
 
-    private static void ClearDraft(UpdateSettersBuilder<EmailDelivery> s) =>
+    private static void ClearDraft(UpdateSettersBuilder<EmailDelivery> s)
+    {
         s.SetProperty(d => d.GraphMessageId, (string?)null).SetProperty(d => d.DraftMailboxId, (Guid?)null);
+    }
 
-    private static void Fail(UpdateSettersBuilder<EmailDelivery> s, string reason) =>
+    private static void Fail(UpdateSettersBuilder<EmailDelivery> s, string reason)
+    {
         s.SetProperty(d => d.StatusId, DeliveryStatuses.Failed)
             .SetProperty(d => d.LeaseExpiresAt, (DateTimeOffset?)null)
             .SetProperty(d => d.LastError, reason);
+    }
 
     private TimeSpan RetryDelay(int attempt)
     {
@@ -586,7 +602,8 @@ public sealed partial class EmailDispatchProcessor(
                 .ExecuteUpdateAsync(
                     s => s.SetProperty(e => e.StatusId, status)
                         .SetProperty(e => e.DateCompleted, now)
-                        .SetProperty(e => e.DateModified, now),
+                        .SetProperty(e => e.DateModified, now)
+                        .SetProperty(e => e.ModifiedById, SystemUser.Id),
                     cancellationToken);
             if (updated == 1)
             {

@@ -16,11 +16,15 @@ internal static class ContactGroupEndpoints
 {
     #region Private methods
 
-    private static async Task<Ok<PaginatedResponseDto<ContactGroupSummaryDto>>> ListContactGroups(Guid teamId, [AsParameters] ListContactGroupsActionDto action, IContactGroupService groups, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await groups.ListAsync(teamId, action, cancellationToken));
+    private static async Task<Ok<PaginatedResponseDto<ContactGroupSummaryDto>>> ListContactGroups(Guid teamId, [AsParameters] ListContactGroupsActionDto action, IContactGroupService groups, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await groups.ListAsync(teamId, action, cancellationToken));
+    }
 
-    private static async Task<Ok<ContactGroupDto>> GetContactGroup(Guid teamId, Guid groupId, IContactGroupService groups, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await groups.GetAsync(teamId, groupId, cancellationToken));
+    private static async Task<Ok<ContactGroupDto>> GetContactGroup(Guid teamId, Guid groupId, IContactGroupService groups, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await groups.GetAsync(teamId, groupId, cancellationToken));
+    }
 
     private static async Task<Created<ContactGroupDto>> CreateContactGroup(Guid teamId, CreateContactGroupActionDto action, ClaimsPrincipal caller, IContactGroupService groups, CancellationToken cancellationToken)
     {
@@ -29,8 +33,10 @@ internal static class ContactGroupEndpoints
         return TypedResults.Created($"/api/teams/{teamId}/contact-groups/{group.Id}", group);
     }
 
-    private static async Task<Ok<ContactGroupDto>> UpdateContactGroup(Guid teamId, Guid groupId, UpdateContactGroupActionDto action, ClaimsPrincipal caller, IContactGroupService groups, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await groups.UpdateAsync(teamId, groupId, caller.GetCallerId(), action, cancellationToken));
+    private static async Task<Ok<ContactGroupDto>> UpdateContactGroup(Guid teamId, Guid groupId, UpdateContactGroupActionDto action, ClaimsPrincipal caller, IContactGroupService groups, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await groups.UpdateAsync(teamId, groupId, caller.GetCallerId(), action, cancellationToken));
+    }
 
     private static async Task<NoContent> DeactivateContactGroup(Guid teamId, Guid groupId, ClaimsPrincipal caller, IContactGroupService groups, CancellationToken cancellationToken)
     {

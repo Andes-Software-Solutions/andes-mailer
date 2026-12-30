@@ -44,35 +44,41 @@ public static class DocumentTypeDetector
     /// <param name="type">The document type the extension names.</param>
     /// <param name="header">Up to <see cref="HeaderLength"/> leading bytes of the file.</param>
     /// <returns><see langword="true"/> if the bytes carry the type's signature; otherwise, <see langword="false"/>.</returns>
-    public static bool Detect(DocumentTypes type, ReadOnlySpan<byte> header) => type switch
+    public static bool Detect(DocumentTypes type, ReadOnlySpan<byte> header)
     {
-        DocumentTypes.Pdf => header.StartsWith("%PDF-"u8),
+        return type switch
+        {
+            DocumentTypes.Pdf => header.StartsWith("%PDF-"u8),
 
-        // OOXML is a ZIP package, so the signature cannot tell a .docx from a .pptx; the extension does.
-        DocumentTypes.Docx or DocumentTypes.Pptx => header.StartsWith("PK\u0003\u0004"u8),
-        DocumentTypes.Png => header.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
-        DocumentTypes.Jpeg => header.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
-        DocumentTypes.Gif => header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8),
-        DocumentTypes.Webp => header.Length >= HeaderLength && header.StartsWith("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8),
-        _ => false,
-    };
+            // OOXML is a ZIP package, so the signature cannot tell a .docx from a .pptx; the extension does.
+            DocumentTypes.Docx or DocumentTypes.Pptx => header.StartsWith("PK\u0003\u0004"u8),
+            DocumentTypes.Png => header.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+            DocumentTypes.Jpeg => header.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
+            DocumentTypes.Gif => header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8),
+            DocumentTypes.Webp => header.Length >= HeaderLength && header.StartsWith("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8),
+            _ => false,
+        };
+    }
 
     /// <summary>
     /// Gets the media type a document type is served with.
     /// </summary>
     /// <param name="type">The document type.</param>
     /// <returns>The media type.</returns>
-    public static string ContentTypeOf(DocumentTypes type) => type switch
+    public static string ContentTypeOf(DocumentTypes type)
     {
-        DocumentTypes.Pdf => "application/pdf",
-        DocumentTypes.Docx => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        DocumentTypes.Pptx => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        DocumentTypes.Png => "image/png",
-        DocumentTypes.Jpeg => "image/jpeg",
-        DocumentTypes.Gif => "image/gif",
-        DocumentTypes.Webp => "image/webp",
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "The document type has no media type."),
-    };
+        return type switch
+        {
+            DocumentTypes.Pdf => "application/pdf",
+            DocumentTypes.Docx => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            DocumentTypes.Pptx => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            DocumentTypes.Png => "image/png",
+            DocumentTypes.Jpeg => "image/jpeg",
+            DocumentTypes.Gif => "image/gif",
+            DocumentTypes.Webp => "image/webp",
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "The document type has no media type."),
+        };
+    }
 
     #endregion
 }

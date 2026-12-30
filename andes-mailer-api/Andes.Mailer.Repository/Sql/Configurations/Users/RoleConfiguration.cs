@@ -14,6 +14,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Users;
 public sealed class RoleConfiguration : BaseEnumEntityConfiguration<Role, Roles>
 {
     /// <inheritdoc/>
-    protected override void ConfigureEntity(EntityTypeBuilder<Role> builder) =>
+    protected override void ConfigureEntity(EntityTypeBuilder<Role> builder)
+    {
         builder.ToTable("Role", SqlSchemas.CoreRef);
+    }
 }

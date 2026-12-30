@@ -25,7 +25,10 @@ internal sealed class ActivityCollector : IDisposable
         ActivitySource.AddActivityListener(_listener);
     }
 
-    public void Dispose() => _listener.Dispose();
+    public void Dispose()
+    {
+        _listener.Dispose();
+    }
 
     public async Task<Activity> WaitForAsync(Func<Activity, bool> match)
     {

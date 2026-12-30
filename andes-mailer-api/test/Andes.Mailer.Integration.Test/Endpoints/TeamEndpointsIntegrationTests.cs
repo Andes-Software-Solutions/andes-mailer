@@ -249,9 +249,14 @@ public sealed class TeamEndpointsIntegrationTests(SqlServerFixture fixture, Azur
 
     #region Private methods
 
-    private static string UniqueName() => $"Team {Guid.NewGuid():N}";
+    private static string UniqueName()
+    {
+        return $"Team {Guid.NewGuid():N}";
+    }
 
-    private static UpdateTeamActionDto UpdateFrom(TeamDto team, string name) => new(
+    private static UpdateTeamActionDto UpdateFrom(TeamDto team, string name)
+    {
+        return new(
         name,
         team.Description,
         team.ServiceAccountEmail,
@@ -259,6 +264,7 @@ public sealed class TeamEndpointsIntegrationTests(SqlServerFixture fixture, Azur
         team.DefaultSignature,
         team.ConfirmRecipientsAbove,
         team.Version);
+    }
 
     private DirectoryUser StubMailbox()
     {
@@ -268,11 +274,14 @@ public sealed class TeamEndpointsIntegrationTests(SqlServerFixture fixture, Azur
         return mailbox;
     }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
 
     #endregion
 }

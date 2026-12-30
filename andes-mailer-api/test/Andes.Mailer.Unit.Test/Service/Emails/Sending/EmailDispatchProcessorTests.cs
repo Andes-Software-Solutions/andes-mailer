@@ -1,6 +1,7 @@
 using System.Diagnostics;
 
 using Andes.Mailer.Common.Constants;
+using Andes.Mailer.Common.Constants.Users;
 using Andes.Mailer.Common.Enums;
 using Andes.Mailer.Entity.Emails;
 using Andes.Mailer.Service.Emails.Sending;
@@ -58,6 +59,23 @@ public sealed class EmailDispatchProcessorTests : IAsyncDisposable
         var stored = await ReadEmailAsync(email.Id);
         Assert.Equal(EmailStatuses.Sent, stored.StatusId);
         Assert.Equal(_fixture.Time.GetUtcNow(), stored.DateCompleted);
+    }
+
+    // Both states: one sent now skips the promotion, so only the completion stamps its row.
+    [Theory]
+    [InlineData(EmailStatuses.Scheduled)]
+    [InlineData(EmailStatuses.Sending)]
+    public async Task DispatchOnceAsync_EmailAPersonSent_RecordsTheSystemUserAsTheOneWhoChangedIt(EmailStatuses status)
+    {
+        _fixture.Actor.UserId = (await _fixture.AddUserAsync("grace@contoso.com")).Id;
+        var email = await SeedAsync(status, "ada@contoso.com");
+
+        await CreateProcessor().DispatchOnceAsync(TestContext.Current.CancellationToken);
+
+        var stored = await ReadEmailAsync(email.Id);
+        Assert.Equal(EmailStatuses.Sent, stored.StatusId);
+        Assert.Equal(SystemUser.Id, stored.ModifiedById);
+        Assert.Equal(SystemUser.Id, Assert.Single(await ReadDeliveriesAsync(email.Id)).ModifiedById);
     }
 
     [Fact]
@@ -581,16 +599,20 @@ public sealed class EmailDispatchProcessorTests : IAsyncDisposable
 
     #region Private methods
 
-    private EmailDispatchProcessor CreateProcessor(bool enabled = true, int maxPerMailboxPerRun = 30, string schedule = "* * * * *") =>
-        new(
+    private EmailDispatchProcessor CreateProcessor(bool enabled = true, int maxPerMailboxPerRun = 30, string schedule = "* * * * *")
+    {
+        return new(
             _services.GetRequiredService<IServiceScopeFactory>(),
             _signal,
             _fixture.Time,
             Microsoft.Extensions.Options.Options.Create(new EmailSendingOptions { Enabled = enabled, MaxPerMailboxPerRun = maxPerMailboxPerRun, Schedule = schedule }),
             NullLogger<EmailDispatchProcessor>.Instance);
+    }
 
-    private Task<Email> SeedAsync(EmailStatuses status, params string[] addresses) =>
-        SeedAsync(status, _fixture.Time.GetUtcNow(), addresses);
+    private Task<Email> SeedAsync(EmailStatuses status, params string[] addresses)
+    {
+        return SeedAsync(status, _fixture.Time.GetUtcNow(), addresses);
+    }
 
     private async Task<Email> SeedAsync(EmailStatuses status, DateTimeOffset dueAt, params string[] addresses)
     {

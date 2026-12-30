@@ -16,13 +16,18 @@ public sealed class EmailDispatchSignal
     /// <summary>
     /// Asks the dispatcher to run as soon as it can.
     /// </summary>
-    public void Notify() => _channel.Writer.TryWrite(true);
+    public void Notify()
+    {
+        _channel.Writer.TryWrite(true);
+    }
 
     /// <summary>
     /// Waits until the dispatcher is asked to run.
     /// </summary>
     /// <param name="cancellationToken">A token that ends the wait.</param>
     /// <returns>A task that completes when a wake-up arrives.</returns>
-    public async Task WaitAsync(CancellationToken cancellationToken) =>
+    public async Task WaitAsync(CancellationToken cancellationToken)
+    {
         await _channel.Reader.ReadAsync(cancellationToken);
+    }
 }

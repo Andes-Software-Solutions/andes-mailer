@@ -1,6 +1,7 @@
 using Andes.Mailer.Integration.Test.TestInfrastructure;
 using Andes.Mailer.Repository.Sql;
 using Andes.Mailer.Repository.Sql.DbContexts;
+using Andes.Mailer.Repository.Sql.Models;
 
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -40,13 +41,25 @@ public sealed class SqlServerFixture : IAsyncLifetime
         }
     }
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _container.DisposeAsync();
+    }
 
     public AndesMailerDbContext CreateContext()
     {
+        return CreateContext(ConnectionString);
+    }
+
+    #region Public static methods
+
+    public static AndesMailerDbContext CreateContext(string connectionString)
+    {
         var options = new DbContextOptionsBuilder<AndesMailerDbContext>();
-        options.UseAndesMailerSqlServer(ConnectionString, TimeProvider.System, retryOnFailure: false);
+        options.UseAndesMailerSqlServer(connectionString, TimeProvider.System, new AuditActor(), retryOnFailure: false);
 
         return new AndesMailerDbContext(options.Options);
     }
+
+    #endregion
 }

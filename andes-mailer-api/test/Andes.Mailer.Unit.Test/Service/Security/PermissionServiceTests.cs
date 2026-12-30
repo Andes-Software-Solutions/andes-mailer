@@ -74,8 +74,10 @@ public sealed class PermissionServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task HasPermissionAsync_UnknownUser_ReturnsFalse() =>
+    public async Task HasPermissionAsync_UnknownUser_ReturnsFalse()
+    {
         Assert.False(await HasPermissionAsync(Guid.NewGuid(), Permissions.CreateUser));
+    }
 
     [Fact]
     public async Task AddingGlobalTeamRole_ViolatesCheckConstraint()
@@ -166,7 +168,10 @@ public sealed class PermissionServiceTests : IDisposable
         Assert.Equal(TeamAccess.NotFound, await CheckTeamPermissionAsync(user.Id, Guid.NewGuid(), Permissions.ViewTeam));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     #region Private methods
 

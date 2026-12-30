@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 
 using Andes.Mailer.Common.Constants;
+using Andes.Mailer.Common.Constants.Users;
 using Andes.Mailer.Common.Enums;
 using Andes.Mailer.Dto.Actions.Users;
+using Andes.Mailer.Dto.Pagination;
 using Andes.Mailer.Dto.Users;
 using Andes.Mailer.Entity.Users;
 using Andes.Mailer.Integration.Test.TestInfrastructure;
@@ -279,7 +281,7 @@ public sealed class UserEndpointsIntegrationTests(SqlServerFixture fixture, Azur
         var user = await response.Content.ReadFromJsonAsync<UserDto>(TestContext.Current.CancellationToken);
         Assert.Equal("Augusta King", user!.FullName);
         Assert.NotEqual(current.Version, user.Version);
-        Assert.NotNull(user.DateModified);
+        Assert.True(user.DateModified > user.DateCreated);
     }
 
     [Fact]
@@ -367,6 +369,28 @@ public sealed class UserEndpointsIntegrationTests(SqlServerFixture fixture, Azur
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task SystemUser_IsNeitherListedNorFound()
+    {
+        var caller = await SeedUserAsync();
+        await using var factory = CreateFactory();
+        using var client = CreateClient(factory, caller);
+        List<UserDto> users = [];
+        PaginatedResponseDto<UserDto>? page = null;
+        do
+        {
+            page = await client.GetFromJsonAsync<PaginatedResponseDto<UserDto>>($"{UsersPath}?page={(page?.Page ?? 0) + 1}&pageSize=100", ApiJson.Options, TestContext.Current.CancellationToken);
+            users.AddRange(page!.Items);
+        }
+        while (page.Items.Count > 0);
+
+        using var response = await client.GetAsync(new Uri($"{UsersPath}/{SystemUser.Id}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.NotEmpty(users);
+        Assert.DoesNotContain(users, u => u.Id == SystemUser.Id);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
@@ -473,7 +497,11 @@ public sealed class UserEndpointsIntegrationTests(SqlServerFixture fixture, Azur
     #region Private methods
 
     // Unique per test: the suite shares one database, and an active email must be unique.
-    private static string UniqueEmail() => $"user-{Guid.NewGuid():N}@contoso.com";
+    private static string UniqueEmail()
+    {
+        return $"user-{Guid.NewGuid():N}@contoso.com";
+    }
+
 
     private static HttpClient CreateClient(AndesMailerApiFactory factory, Guid callerId)
     {
@@ -484,17 +512,25 @@ public sealed class UserEndpointsIntegrationTests(SqlServerFixture fixture, Azur
         return client;
     }
 
-    private static async Task<CurrentUserDto> GetMeAsync(HttpClient client) =>
-        (await client.GetFromJsonAsync<CurrentUserDto>(MePath, ApiJson.Options, TestContext.Current.CancellationToken))!;
+    private static async Task<CurrentUserDto> GetMeAsync(HttpClient client)
+    {
+        return (await client.GetFromJsonAsync<CurrentUserDto>(MePath, ApiJson.Options, TestContext.Current.CancellationToken))!;
+    }
 
-    private static async Task<UserDto> GetUserAsync(HttpClient client, Guid id) =>
-        (await client.GetFromJsonAsync<UserDto>($"{UsersPath}/{id}", TestContext.Current.CancellationToken))!;
+    private static async Task<UserDto> GetUserAsync(HttpClient client, Guid id)
+    {
+        return (await client.GetFromJsonAsync<UserDto>($"{UsersPath}/{id}", TestContext.Current.CancellationToken))!;
+    }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
+
 
     private async Task<Guid> SeedUserAsync(Roles? role = null)
     {

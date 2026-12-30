@@ -31,7 +31,7 @@ const team: Team = {
   memberCount: 3,
   administratorCount: 1,
   dateCreated: '2026-11-01T10:00:00Z',
-  dateModified: null,
+  dateModified: '2026-11-01T10:00:00Z',
   version: 'AAAAAAAAB9E=',
 };
 
