@@ -271,7 +271,10 @@ export const TemplateEditorStore = signalStore(
         data.update(teamId, template.id, { ...request, version: template.version }),
       );
 
-      patchState(store, { template: saved });
+      // Another template may have been opened meanwhile.
+      if (store.template()?.id === saved.id) {
+        patchState(store, { template: saved });
+      }
 
       return { kind: 'saved' };
     }
@@ -402,7 +405,11 @@ export const TemplateEditorStore = signalStore(
 
         try {
           await firstValueFrom(data.remove(teamId, template.id));
-          patchState(store, { finished: true });
+
+          if (store.template()?.id === template.id) {
+            patchState(store, { finished: true });
+          }
+
           toasts.show({ message: 'Template deleted' });
 
           return true;

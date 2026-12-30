@@ -1,6 +1,9 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -35,7 +38,9 @@ export type GroupExpander = (groupId: string) => Observable<readonly string[]>;
 })
 export class RecipientField implements FormValueControl<readonly string[]> {
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _injector = inject(Injector);
   private readonly _field = viewChild(EmailAutocomplete);
+  private readonly _list = viewChild<ElementRef<HTMLElement>>('list');
 
   readonly value = model<readonly string[]>([]);
   readonly readonly = input(false);
@@ -160,6 +165,17 @@ export class RecipientField implements FormValueControl<readonly string[]> {
 
     if (added.length > 0) {
       this.value.set([...current, ...added]);
+      // A long list scrolls, and what was just added is at its end.
+      afterNextRender(
+        () => {
+          const list = this._list()?.nativeElement;
+
+          if (list) {
+            list.scrollTop = list.scrollHeight;
+          }
+        },
+        { injector: this._injector },
+      );
     }
 
     this.feedback.set(message);

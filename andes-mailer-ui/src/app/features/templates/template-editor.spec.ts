@@ -277,6 +277,88 @@ describe('TemplateEditor', () => {
     expect(currentUrl()).toBe(`/templates/${id}`);
   });
 
+  describe('while another template is opened', () => {
+    const other = { ...template, id: 'other-1', name: 'Payroll', subject: 'Payday' };
+
+    async function openOther() {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await harness.navigateByUrl('/templates/other-1');
+      (await request('GET', `${url}/other-1`)).flush(other);
+      await settle();
+      await type('#composer-subject', 'Payday moved');
+    }
+
+    /** Lets the code that waits for a response run to its end. */
+    async function finish() {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await settle();
+    }
+
+    function expectOtherUntouched() {
+      expect(root.querySelector<HTMLInputElement>('#template-name')!.value).toBe('Payroll');
+      expect(root.querySelector<HTMLInputElement>('#composer-subject')!.value).toBe('Payday moved');
+      expect(root.querySelector('#template-name-error')).toBeNull();
+      expect(editor.hasUnsavedChanges()).toBe(true);
+      expect(currentUrl()).toBe('/templates/other-1');
+    }
+
+    it('keeps a finished save away from it', async () => {
+      await openExisting();
+      await type('#composer-subject', 'Closed');
+      click('Save template');
+      const update = await request('PUT', `${url}/${id}`);
+      await openOther();
+
+      update.flush({ ...template, subject: 'Closed', version: 'AAAAAAAAB9I=' });
+      await finish();
+
+      expectOtherUntouched();
+      click('Save template');
+      const next = await request('PUT', `${url}/other-1`);
+      expect(next.request.body).toMatchObject({ name: 'Payroll', version: other.version });
+      next.flush(other);
+      await finish();
+    });
+
+    it('keeps a failed save away from it', async () => {
+      await openExisting();
+      await type('#composer-subject', 'Closed');
+      click('Save template');
+      const update = await request('PUT', `${url}/${id}`);
+      await openOther();
+
+      update.flush({ detail: 'Try later.' }, { status: 400, statusText: 'Bad request' });
+      await finish();
+
+      expectOtherUntouched();
+      expect(root.textContent).not.toContain('Try later.');
+    });
+
+    it.each([
+      ['finished', null, { status: 204, statusText: 'No content' }, 'Template deleted'],
+      [
+        'failed',
+        { detail: 'Try later.' },
+        { status: 400, statusText: 'Bad request' },
+        'Try later.',
+      ],
+    ])('keeps a %s delete away from it', async (_, body, status, message) => {
+      await openExisting();
+      click('Delete template');
+      await settle();
+      [...root.querySelectorAll<HTMLButtonElement>('dialog button')].at(-1)!.click();
+      const removal = await request('DELETE', `${url}/${id}`);
+      await openOther();
+      expect(root.querySelector('dialog')).toBeNull();
+
+      removal.flush(body, status);
+      await finish();
+
+      expectOtherUntouched();
+      expect(TestBed.inject(ToastStore).toasts().at(-1)!.message).toBe(message);
+    });
+  });
+
   it('offers to reload a template someone else saved', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     await openExisting();

@@ -44,6 +44,7 @@ import { PHONE_QUERY, TABLET_DOWN_QUERY, mediaQuery } from '@shared/layout/media
 import { TemplateAction, TemplateActions } from './template-actions';
 import { TemplateDetails } from './template-details';
 import { TemplateEditorStore } from './template-editor-store';
+import { TemplateLink } from './template-link';
 import { readTemplateState, withTemplateState } from './template-state';
 
 interface TemplateModel {
@@ -81,6 +82,7 @@ export class TemplateEditor implements HasUnsavedChanges {
   protected readonly store = inject(TemplateEditorStore);
   private readonly _router = inject(Router);
   private readonly _toasts = inject(ToastStore);
+  private readonly _link = inject(TemplateLink);
   private readonly _unsaved = inject(UnsavedChanges);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _suggestions = inject(RecipientSuggestions);
@@ -99,7 +101,8 @@ export class TemplateEditor implements HasUnsavedChanges {
     this._suggestions.groupAddresses(this.store.team?.id ?? '', groupId);
 
   protected readonly previewing = signal(false);
-  protected readonly deleting = signal(false);
+  /** Closed by opening another template, so the question is never about the wrong one. */
+  protected readonly deleting = linkedSignal({ source: this.id, computation: () => false });
   protected readonly deleteError = signal<string | null>(null);
   private readonly _createProblems = readTemplateState(this._router).attachProblems ?? [];
   /**
@@ -208,6 +211,8 @@ export class TemplateEditor implements HasUnsavedChanges {
       return;
     }
 
+    const id = this.id();
+
     this.failure.set(null);
     this._attempted.set(true);
 
@@ -219,6 +224,11 @@ export class TemplateEditor implements HasUnsavedChanges {
         bodyHtml: content.bodyHtml,
         recipients: toRecipients(content),
       });
+
+      // The router reuses this page for another template, which the result is not about.
+      if (this.id() !== id) {
+        return undefined;
+      }
 
       switch (result.kind) {
         case 'saved':
@@ -245,10 +255,12 @@ export class TemplateEditor implements HasUnsavedChanges {
   }
 
   protected async confirmDelete(): Promise<void> {
+    const id = this.id();
+
     this.deleteError.set(null);
 
     try {
-      if (!(await this.store.remove())) {
+      if (!(await this.store.remove()) || this.id() !== id) {
         return;
       }
 
@@ -258,7 +270,13 @@ export class TemplateEditor implements HasUnsavedChanges {
         await this._router.navigateByUrl(this.listLink);
       }
     } catch (error) {
-      this.deleteError.set(problemMessage(error, "We couldn't delete the template."));
+      const message = problemMessage(error, "We couldn't delete the template.");
+
+      if (this.id() === id) {
+        this.deleteError.set(message);
+      } else {
+        this._toasts.show({ tone: 'error', message });
+      }
     }
   }
 
@@ -268,10 +286,7 @@ export class TemplateEditor implements HasUnsavedChanges {
     if (copyId) {
       this._toasts.show({
         message: 'Template duplicated',
-        action: {
-          label: 'Open',
-          run: () => void this._router.navigate([this.listLink, copyId]),
-        },
+        action: this._link.openAction(this.store.team, copyId),
       });
     }
   }
@@ -284,10 +299,7 @@ export class TemplateEditor implements HasUnsavedChanges {
         this._toasts.show({
           tone: 'error',
           message: `Some files weren't attached to your new template. ${problems.join(' ')}`,
-          // The template can only be opened in its own team.
-          action: this.store.onTeam()
-            ? { label: 'Open', run: () => void this._router.navigate([this.listLink, id]) }
-            : undefined,
+          action: this._link.openAction(this.store.team, id),
         });
       }
 

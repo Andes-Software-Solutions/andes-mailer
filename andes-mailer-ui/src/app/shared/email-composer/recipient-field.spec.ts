@@ -69,6 +69,17 @@ describe('RecipientField', () => {
     expect(fixture.componentInstance.field().unfinished()).toBe(false);
   });
 
+  it('scrolls a long list to what was just added', async () => {
+    const list = root.querySelector<HTMLElement>('.added')!;
+    // jsdom lays nothing out.
+    Object.defineProperty(list, 'scrollHeight', { value: 500 });
+
+    await type('bob@example.org');
+    await press('Enter');
+
+    expect(list.scrollTop).toBe(500);
+  });
+
   it('takes a pasted list, skipping addresses on any line and keeping bad ones to fix', async () => {
     const event = new Event('paste', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'clipboardData', {

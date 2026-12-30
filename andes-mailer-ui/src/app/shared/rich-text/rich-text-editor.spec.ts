@@ -174,6 +174,19 @@ describe('RichTextEditor with the full toolbar', () => {
     expect(doc.querySelector('s')).not.toBeNull();
   });
 
+  it('keeps heading levels the toolbar does not offer', async () => {
+    const { fixture, element } = await render('<h4>Four</h4><h5>Five</h5><h6>Six</h6><p>Text</p>');
+    const last = element.querySelector('.rte-doc p')!;
+
+    last.textContent = 'Edited';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.model().body).toBe(
+      '<h4>Four</h4><h5>Five</h5><h6>Six</h6><p>Edited</p>',
+    );
+  });
+
   it('is one Tab stop, with the arrow keys moving between its buttons', async () => {
     const { fixture, element, button } = await render('<p>Hello</p>');
     const stops = () =>

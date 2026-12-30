@@ -1,17 +1,21 @@
 <div class="chips">
-  @for (address of value(); track address) {
-    <span class="chip ps-2">
-      <span class="chip-label" [title]="address">{{ address }}</span>
-      <button
-        type="button"
-        class="chip-x"
-        [attr.aria-label]="'Remove ' + address + ' from ' + label()"
-        [disabled]="readonly()"
-        (click)="remove(address)"
-      >
-        <i class="bi bi-x" aria-hidden="true"></i>
-      </button>
-    </span>
+  @if (value().length > 0) {
+    <div #list class="chips added">
+      @for (address of value(); track address) {
+        <span class="chip ps-2">
+          <span class="chip-label" [title]="address">{{ address }}</span>
+          <button
+            type="button"
+            class="chip-x"
+            [attr.aria-label]="'Remove ' + address + ' from ' + label()"
+            [disabled]="readonly()"
+            (click)="remove(address)"
+          >
+            <i class="bi bi-x" aria-hidden="true"></i>
+          </button>
+        </span>
+      }
+    </div>
   }
   <app-email-autocomplete
     class="entry"

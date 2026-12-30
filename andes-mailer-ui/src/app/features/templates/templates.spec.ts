@@ -147,6 +147,43 @@ describe('Templates', () => {
     expect(navigate).toHaveBeenCalledWith(['/templates', copy.id]);
   });
 
+  it('does not open a duplicate in another team', async () => {
+    await render();
+    await click(`Duplicate ${summary.name}`);
+    backend.expectOne(`${url}/${summary.id}/duplicate`).flush(copy);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      list().flush(page);
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const toasts = TestBed.inject(ToastStore);
+
+    TestBed.inject(SessionStore).selectTeam(hrTeam.id);
+    TestBed.tick();
+    list(`/api/teams/${hrTeam.id}/templates`).flush(page);
+    toasts.act(toasts.toasts()[0].id);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toasts.toasts()[0].message).toBe(
+      `Switch to ${communicationsTeam.name} to open this template.`,
+    );
+  });
+
+  it('offers no way to open a duplicate that arrives after a team switch', async () => {
+    await render();
+    await click(`Duplicate ${summary.name}`);
+    const duplicate = backend.expectOne(`${url}/${summary.id}/duplicate`);
+    TestBed.inject(SessionStore).selectTeam(hrTeam.id);
+    TestBed.tick();
+    list(`/api/teams/${hrTeam.id}/templates`).flush(page);
+
+    duplicate.flush(copy);
+
+    const toasts = TestBed.inject(ToastStore).toasts;
+    await vi.waitFor(() => expect(toasts()[0].message).toBe('Template duplicated'));
+    expect(toasts()[0].action).toBeNull();
+  });
+
   it('asks before deleting, shows a failure, then refreshes the list', async () => {
     await render();
     await click('Delete');

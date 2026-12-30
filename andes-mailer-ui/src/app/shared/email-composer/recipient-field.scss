@@ -2,8 +2,10 @@
   display: block;
 }
 
-.chips {
+// Scrolls on its own, apart from the entry field, whose suggestions it would cut off.
+.added {
   max-height: 10rem;
+  overflow-y: auto;
 }
 
 .entry {

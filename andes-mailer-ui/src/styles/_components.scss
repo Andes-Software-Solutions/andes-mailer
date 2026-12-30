@@ -756,6 +756,13 @@ legend.form-label {
       font-size: 1.0625rem;
     }
 
+    // Bootstrap's own sizes would put these above h3.
+    h4,
+    h5,
+    h6 {
+      font-size: 0.9375rem;
+    }
+
     blockquote {
       padding-left: 0.875rem;
       border-left: 3px solid var(--bs-border-color);

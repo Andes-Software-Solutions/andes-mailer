@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@shared/dialog/confirm-dialog';
 import { EmptyState } from '@shared/empty-state/empty-state';
 import { PHONE_QUERY, TABLET_DOWN_QUERY, mediaQuery } from '@shared/layout/media-query';
 import { TemplateAction, TemplateActions } from './template-actions';
+import { TemplateLink } from './template-link';
 import { readTemplateState } from './template-state';
 import { TemplatesStore } from './templates-store';
 
@@ -25,6 +26,7 @@ export class Templates {
   protected readonly store = inject(TemplatesStore);
   private readonly _router = inject(Router);
   private readonly _toasts = inject(ToastStore);
+  private readonly _link = inject(TemplateLink);
 
   protected readonly listLink = `/${routePaths.templates}`;
   protected readonly newLink = `/${routePaths.newTemplate}`;
@@ -76,17 +78,18 @@ export class Templates {
         this.deleting.set(template);
         break;
       default:
-        void this.open(template.id);
+        void this._router.navigate([this.listLink, template.id]);
     }
   }
 
   protected async duplicate(template: EmailTemplateSummary): Promise<void> {
+    const team = this.store.team();
     const copyId = await this.store.duplicate(template);
 
     if (copyId) {
       this._toasts.show({
         message: 'Template duplicated',
-        action: { label: 'Open', run: () => void this.open(copyId) },
+        action: this._link.openAction(team, copyId),
       });
     }
   }
@@ -100,9 +103,5 @@ export class Templates {
     } catch (error) {
       this.deleteError.set(problemMessage(error, "We couldn't delete the template."));
     }
-  }
-
-  private open(id: string): Promise<boolean> {
-    return this._router.navigate([this.listLink, id]);
   }
 }

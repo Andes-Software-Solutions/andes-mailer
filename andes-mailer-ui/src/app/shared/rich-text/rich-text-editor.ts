@@ -92,7 +92,9 @@ export class RichTextEditor implements FormValueControl<string> {
         editable: this.editable(),
         extensions: [
           StarterKit.configure({
-            heading: full && { levels: [1, 2, 3] },
+            // Every level the API keeps, though the toolbar offers three: one left out here would be
+            // turned into a paragraph.
+            heading: full && {},
             horizontalRule: full && {},
             strike: full && {},
             blockquote: full && {},
