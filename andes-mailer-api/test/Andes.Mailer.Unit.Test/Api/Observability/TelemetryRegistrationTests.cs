@@ -50,8 +50,10 @@ public sealed class TelemetryRegistrationTests
 
     #region Private methods
 
-    private static IConfiguration Configuration(Dictionary<string, string?> settings) =>
-        new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    private static IConfiguration Configuration(Dictionary<string, string?> settings)
+    {
+        return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    }
 
     #endregion
 }

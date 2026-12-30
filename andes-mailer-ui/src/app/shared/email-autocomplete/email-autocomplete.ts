@@ -1,4 +1,14 @@
-import { Component, computed, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  booleanAttribute,
+  computed,
+  input,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormValueControl } from '@angular/forms/signals';
 import {
@@ -13,9 +23,12 @@ import {
 } from 'rxjs';
 
 export interface EmailSuggestion {
+  /** Empty for a group, whose addresses the caller looks up when it is picked. */
   readonly email: string;
   /** What the person recognises the address by, such as a display name. */
   readonly label: string;
+  /** Set when the suggestion stands for a list of people rather than one address. */
+  readonly group?: { readonly id: string; readonly memberCount: number };
 }
 
 /** Looks up suggestions for what has been typed so far; errors become the message shown. */
@@ -46,6 +59,8 @@ let nextId = 0;
   host: { '(mousedown)': 'onPointer($event)' },
 })
 export class EmailAutocomplete implements FormValueControl<string> {
+  private readonly _input = viewChild.required<ElementRef<HTMLInputElement>>('field');
+
   readonly value = model('');
   readonly disabled = input(false);
   readonly readonly = input(false);
@@ -62,6 +77,8 @@ export class EmailAutocomplete implements FormValueControl<string> {
   readonly errorMessage = input("We couldn't look up addresses. Type the address instead.");
   /** Marks the field invalid regardless of its validators, for an error the server reported. */
   readonly markInvalid = input(false);
+  /** Drops the input's frame, for a caller that draws one around more than the input. */
+  readonly plain = input(false, { transform: booleanAttribute });
 
   protected readonly listId = `email-suggestions-${++nextId}`;
   protected readonly open = signal(false);
@@ -156,6 +173,10 @@ export class EmailAutocomplete implements FormValueControl<string> {
   protected onBlur(): void {
     this.open.set(false);
     this.touch.emit();
+  }
+
+  focus(options?: FocusOptions): void {
+    this._input().nativeElement.focus(options);
   }
 
   /** Replaces the text and drops the running lookup, for a caller that took what was typed. */

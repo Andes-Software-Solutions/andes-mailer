@@ -59,8 +59,10 @@ public sealed class ProblemDetailsIntegrationTests(SqlServerFixture fixture, Azu
 
     #region Private methods
 
-    private static async Task<JsonDocument> ReadBodyAsync(HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    private static async Task<JsonDocument> ReadBodyAsync(HttpResponseMessage response)
+    {
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
 
     #endregion
 }

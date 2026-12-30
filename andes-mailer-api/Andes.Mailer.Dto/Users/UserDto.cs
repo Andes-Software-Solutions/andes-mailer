@@ -9,7 +9,7 @@ namespace Andes.Mailer.Dto.Users;
 /// <param name="FullName">The first and last name joined by a space.</param>
 /// <param name="Email">The email address, in lowercase.</param>
 /// <param name="DateCreated">The moment the user was added.</param>
-/// <param name="DateModified">The moment the user last changed, or <see langword="null"/> if never.</param>
+/// <param name="DateModified">The moment the user last changed, or was created if it never changed.</param>
 /// <param name="Version">The row version as base64; send it back to update the user.</param>
 public sealed record UserDto(
     Guid Id,
@@ -18,5 +18,5 @@ public sealed record UserDto(
     string FullName,
     string Email,
     DateTimeOffset DateCreated,
-    DateTimeOffset? DateModified,
+    DateTimeOffset DateModified,
     string Version);

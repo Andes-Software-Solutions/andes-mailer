@@ -1,0 +1,38 @@
+.search {
+  flex: 1 1 11rem;
+  max-width: 20rem;
+}
+
+.sort {
+  width: auto;
+}
+
+.template-name {
+  color: var(--bs-body-color);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-primary-text-emphasis);
+    text-decoration: underline;
+  }
+}
+
+// Shown for the row in use. Kept visible where there is no pointer to hover with.
+@media (hover: hover) {
+  .quick {
+    opacity: 0;
+  }
+
+  tr:hover .quick,
+  tr:focus-within .quick {
+    opacity: 1;
+  }
+}
+
+.sk {
+  width: 6rem;
+  height: 0.875rem;
+}

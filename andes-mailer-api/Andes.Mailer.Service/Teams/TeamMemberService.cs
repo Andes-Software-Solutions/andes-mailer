@@ -117,13 +117,15 @@ public sealed class TeamMemberService(AndesMailerDbContext ctx, IUserService use
     }
 
     /// <inheritdoc/>
-    public async Task<TeamMemberDto> GetAsync(Guid teamId, Guid userId, CancellationToken cancellationToken) =>
-        await _ctx.TeamMembers
+    public async Task<TeamMemberDto> GetAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
+    {
+        return await _ctx.TeamMembers
             .AsNoTracking()
             .Where(m => m.TeamId == teamId && m.UserId == userId)
             .Select(TeamMapper.MapToTeamMemberDtoExpression)
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(NotFoundMessage);
+    }
 
     /// <inheritdoc/>
     public async Task<TeamMemberDto> AddAsync(Guid teamId, AddTeamMemberActionDto action, CancellationToken cancellationToken)
@@ -232,9 +234,11 @@ public sealed class TeamMemberService(AndesMailerDbContext ctx, IUserService use
         await SaveAsync(cancellationToken);
     }
 
-    private async Task<TeamMember> FindAsync(Guid teamId, Guid userId, CancellationToken cancellationToken) =>
-        await _ctx.TeamMembers.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId, cancellationToken)
+    private async Task<TeamMember> FindAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
+    {
+        return await _ctx.TeamMembers.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId, cancellationToken)
             ?? throw new NotFoundException(NotFoundMessage);
+    }
 
     // Two requests could each demote a different administrator after both counted two. Saving the team row with the membership
     // makes its version the arbiter: the second save matches no row and fails as a 409, rolling its membership change back.

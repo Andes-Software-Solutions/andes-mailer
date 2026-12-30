@@ -45,29 +45,36 @@ internal sealed partial class GlobalExceptionHandler(IProblemDetailsService prob
 
     #region Private methods
 
-    private static ProblemDetails MapToProblem(Exception exception) => exception switch
+    private static ProblemDetails MapToProblem(Exception exception)
     {
-        ValidationException validation => new HttpValidationProblemDetails(ToErrors(validation))
+        return exception switch
         {
-            Status = StatusCodes.Status400BadRequest,
-            Type = ProblemTypes.BadRequest,
-            Title = "One or more validation errors occurred.",
-        },
-        BadHttpRequestException badRequest => Problem(badRequest.StatusCode, ProblemTypes.BadRequest, "The request could not be read.", null),
-        NotFoundException => Problem(StatusCodes.Status404NotFound, ProblemTypes.NotFound, "The resource was not found.", exception.Message),
-        ForbiddenException => Problem(StatusCodes.Status403Forbidden, ProblemTypes.Forbidden, "Access to the resource is forbidden.", exception.Message),
-        IdempotencyKeyMismatchException => Problem(StatusCodes.Status422UnprocessableEntity, ProblemTypes.UnprocessableContent, "The Idempotency-Key does not match this request.", exception.Message),
-        ConflictException => Problem(StatusCodes.Status409Conflict, ProblemTypes.Conflict, "The request conflicts with the current state of the resource.", exception.Message),
-        _ => Problem(StatusCodes.Status500InternalServerError, ProblemTypes.Unexpected, "An unexpected error occurred.", null),
-    };
+            ValidationException validation => new HttpValidationProblemDetails(ToErrors(validation))
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Type = ProblemTypes.BadRequest,
+                Title = "One or more validation errors occurred.",
+            },
+            BadHttpRequestException badRequest => Problem(badRequest.StatusCode, ProblemTypes.BadRequest, "The request could not be read.", null),
+            NotFoundException => Problem(StatusCodes.Status404NotFound, ProblemTypes.NotFound, "The resource was not found.", exception.Message),
+            ForbiddenException => Problem(StatusCodes.Status403Forbidden, ProblemTypes.Forbidden, "Access to the resource is forbidden.", exception.Message),
+            IdempotencyKeyMismatchException => Problem(StatusCodes.Status422UnprocessableEntity, ProblemTypes.UnprocessableContent, "The Idempotency-Key does not match this request.", exception.Message),
+            ConflictException => Problem(StatusCodes.Status409Conflict, ProblemTypes.Conflict, "The request conflicts with the current state of the resource.", exception.Message),
+            _ => Problem(StatusCodes.Status500InternalServerError, ProblemTypes.Unexpected, "An unexpected error occurred.", null),
+        };
+    }
 
-    private static ProblemDetails Problem(int status, string type, string title, string? detail) =>
-        new() { Status = status, Type = type, Title = title, Detail = detail };
+    private static ProblemDetails Problem(int status, string type, string title, string? detail)
+    {
+        return new() { Status = status, Type = type, Title = title, Detail = detail };
+    }
 
-    private static Dictionary<string, string[]> ToErrors(ValidationException exception) =>
-        exception.Errors
+    private static Dictionary<string, string[]> ToErrors(ValidationException exception)
+    {
+        return exception.Errors
             .GroupBy(e => e.PropertyName)
             .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
+    }
 
     #endregion
 

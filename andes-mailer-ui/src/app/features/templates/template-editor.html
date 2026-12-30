@@ -1,0 +1,256 @@
+@let template = store.template();
+@let saving = store.busy() === 'saving';
+@let showForm = store.status() === 'new' || store.status() === 'loaded';
+<div>
+  <a class="back" [routerLink]="listLink">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> Templates
+  </a>
+  <h1 class="h-section mt-1 mb-0 text-break">
+    {{ store.status() === 'new' ? 'New template' : (template?.name ?? 'Template') }}
+  </h1>
+</div>
+
+@if (store.loadError(); as error) {
+  <div class="alert alert-danger" role="alert">
+    <span class="flex-grow-1">{{ error }}</span>
+    <button type="button" class="btn btn-outline btn-sm" (click)="reload()">Try again</button>
+  </div>
+} @else if (!showForm) {
+  <section
+    class="card card-body d-flex flex-column gap-4"
+    aria-busy="true"
+    aria-label="Loading template"
+  >
+    <span class="sk w-50"></span><span class="sk w-75"></span><span class="sk w-75"></span>
+    <span class="sk w-100"></span><span class="sk w-100"></span>
+  </section>
+} @else {
+  @if (attachProblems().length > 0) {
+    <div class="alert alert-warning mb-0" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <div>
+        The template is saved, but these files couldn’t be attached. Add them again here.
+        <ul class="mb-0">
+          @for (problem of attachProblems(); track $index) {
+            <li class="text-break">{{ problem }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+
+  <div class="layout">
+    <section
+      class="card"
+      [attr.aria-label]="store.status() === 'new' ? 'New template' : 'Template'"
+    >
+      <app-email-composer
+        [fields]="form.content"
+        [fromName]="teamName"
+        [fromAddress]="store.mailbox()"
+        [suggest]="suggest"
+        [expandGroup]="expandGroup"
+        [viewOnly]="!store.canManage()"
+        toPlaceholder="Optional. Add people or groups you always send this to"
+        bodyPlaceholder="Write the message once, and reuse it.&#10;Put the parts that change in [brackets], such as [date] or [name]."
+      >
+        <ng-container composerTop>
+          <div class="p-3 border-bottom">
+            <div class="alert alert-info mb-0" role="note">
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
+              @if (store.canManage()) {
+                <span>
+                  Nothing is sent from here. Everyone in {{ teamName }} can use this template.
+                </span>
+              } @else {
+                <span>Only an administrator of this team can change its templates.</span>
+              }
+            </div>
+          </div>
+          @if (store.canManage()) {
+            <div class="name-row">
+              <label for="template-name">Name</label>
+              <div class="flex-grow-1">
+                <input
+                  id="template-name"
+                  class="name-input"
+                  placeholder="Template name"
+                  aria-describedby="template-name-error"
+                  [attr.aria-invalid]="(form.name().touched() && form.name().invalid()) || null"
+                  [formField]="form.name"
+                />
+                @if (form.name().touched() && form.name().errors()[0]; as issue) {
+                  <div id="template-name-error" class="invalid-feedback d-block">
+                    {{ issue.message }}
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </ng-container>
+
+        <div class="files">
+          <app-attachment-list
+            [items]="store.files()"
+            [editable]="store.canAttach() && !saving"
+            (added)="addFiles($event)"
+            (removed)="store.removeFile($event)"
+          />
+        </div>
+      </app-email-composer>
+
+      @if (problems().length > 0) {
+        <div class="alert alert-danger mx-3" role="alert">
+          <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+          <div>
+            <strong>
+              Fix {{ problems().length }} {{ problems().length === 1 ? 'thing' : 'things' }} before
+              saving.
+            </strong>
+            <ul class="mb-0">
+              @for (problem of problems(); track $index) {
+                <li>
+                  <button
+                    type="button"
+                    class="btn btn-link alert-link p-0"
+                    (click)="problem.fieldTree().focusBoundControl()"
+                  >
+                    {{ problem.message }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+      @if (failure(); as problem) {
+        <div class="alert alert-danger mx-3" role="alert">
+          <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+          <span class="flex-grow-1">{{ problem.message }}</span>
+          @if (problem.stale) {
+            <button type="button" class="btn btn-outline btn-sm" (click)="reload()">
+              Reload template
+            </button>
+          }
+        </div>
+      }
+
+      @if (store.canManage() && !phone()) {
+        <div class="actionbar">
+          @if (template) {
+            <button
+              type="button"
+              class="btn btn-ghost text-danger-emphasis"
+              [disabled]="store.busy() !== null"
+              (click)="act('remove')"
+            >
+              Delete template
+            </button>
+          }
+          <span class="small text-body-secondary me-auto" role="status">
+            @if (saving) {
+              Saving…
+            } @else if (!template) {
+              Not saved yet
+            } @else if (dirty()) {
+              Unsaved changes
+            } @else {
+              Saved {{ template.dateModified | date: 'medium' }}
+            }
+          </span>
+          @if (template && store.canDuplicate()) {
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="store.busy() !== null"
+              (click)="act('duplicate')"
+            >
+              Duplicate
+            </button>
+          }
+          <button type="button" class="btn btn-outline" (click)="act('preview')">Preview</button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="store.busy() !== null"
+            (click)="save()"
+          >
+            @if (saving) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            }
+            Save template
+          </button>
+        </div>
+      }
+    </section>
+
+    @if (tablet()) {
+      <details class="card card-body">
+        <summary class="h-card">Template details</summary>
+        <app-template-details
+          class="mt-3"
+          [template]="template"
+          [content]="model().content"
+          [fileCount]="store.files().length"
+          [teamName]="teamName"
+        />
+      </details>
+    } @else {
+      <aside class="card card-body" aria-labelledby="details-title">
+        <h2 class="h-card mb-3" id="details-title">Template details</h2>
+        <app-template-details
+          [template]="template"
+          [content]="model().content"
+          [fileCount]="store.files().length"
+          [teamName]="teamName"
+        />
+      </aside>
+    }
+  </div>
+
+  @if (store.canManage() && phone()) {
+    <div class="mbar">
+      <button
+        type="button"
+        class="btn btn-primary btn-lg flex-grow-1"
+        [disabled]="store.busy() !== null"
+        (click)="save()"
+      >
+        @if (saving) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        }
+        Save template
+      </button>
+      <app-template-actions
+        [name]="template?.name ?? 'this template'"
+        [actions]="menu()"
+        (chosen)="act($event)"
+      />
+    </div>
+  }
+}
+
+@if (previewing()) {
+  <app-email-preview-dialog
+    [content]="model().content"
+    [fromName]="teamName"
+    (dismissed)="previewing.set(false)"
+  />
+}
+
+@if (deleting() && template) {
+  <app-confirm-dialog
+    heading="Delete this template?"
+    confirmLabel="Delete template"
+    tone="danger"
+    [busy]="store.busy() !== null"
+    (confirmed)="confirmDelete()"
+    (cancelled)="deleting.set(false)"
+  >
+    “{{ template.name }}” will be deleted for everyone in {{ teamName }}. Emails already started
+    from it aren’t affected. This can’t be undone.
+    @if (deleteError(); as message) {
+      <div role="alert" class="text-danger mt-2">{{ message }}</div>
+    }
+  </app-confirm-dialog>
+}

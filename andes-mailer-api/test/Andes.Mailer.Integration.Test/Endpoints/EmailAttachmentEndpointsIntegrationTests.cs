@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 
+using Andes.Mailer.Common.Constants.Users;
 using Andes.Mailer.Common.Enums;
 using Andes.Mailer.Dto.Actions.Emails;
 using Andes.Mailer.Dto.Emails;
@@ -150,6 +151,24 @@ public sealed class EmailAttachmentEndpointsIntegrationTests(SqlServerFixture fi
     }
 
     [Fact]
+    public async Task Attachment_UploadedInBackgroundThenRemoved_RecordsTheSystemUserThenWhoRemovedIt()
+    {
+        var team = await TestCallers.SeedTeamAsync(_fixture);
+        var caller = await TestCallers.SeedMemberAsync(_fixture, team);
+        await using var factory = CreateFactory();
+        using var client = TestCallers.CreateClient(factory, caller);
+        var email = await CreateDraftAsync(client, team);
+        using var upload = await UploadAsync(client, team, email.Id, "report.pdf", _pdf);
+        var stored = await PollUntilSettledAsync(client, upload.Headers.Location!);
+        var afterUpload = await ReadModifiedByAsync(stored.Id);
+
+        using var deleted = await client.DeleteAsync(upload.Headers.Location!, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SystemUser.Id, afterUpload);
+        Assert.Equal(caller, await ReadModifiedByAsync(stored.Id));
+    }
+
+    [Fact]
     public async Task DeleteAttachment_WhileUploading_HidesRowAndDeletesBlobOnceUploadFinishes()
     {
         var store = Substitute.For<IAttachmentStore>();
@@ -220,7 +239,10 @@ public sealed class EmailAttachmentEndpointsIntegrationTests(SqlServerFixture fi
 
     #region Private methods
 
-    private static string EmailsPath(Guid teamId) => $"/api/teams/{teamId}/emails";
+    private static string EmailsPath(Guid teamId)
+    {
+        return $"/api/teams/{teamId}/emails";
+    }
 
     private static async Task<EmailDto> CreateDraftAsync(HttpClient client, Guid teamId)
     {
@@ -257,7 +279,21 @@ public sealed class EmailAttachmentEndpointsIntegrationTests(SqlServerFixture fi
         throw new TimeoutException("The attachment upload did not settle within 30 seconds.");
     }
 
-    private AndesMailerApiFactory CreateFactory() => new(_fixture.ConnectionString, _azurite.ConnectionString, useTestAuthentication: true);
+    private async Task<Guid> ReadModifiedByAsync(Guid attachmentId)
+    {
+        await using var ctx = _fixture.CreateContext();
+
+        return await ctx.EmailAttachments
+            .IgnoreQueryFilters()
+            .Where(a => a.Id == attachmentId)
+            .Select(a => a.ModifiedById)
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(_fixture.ConnectionString, _azurite.ConnectionString, useTestAuthentication: true);
+    }
 
     #endregion
 }

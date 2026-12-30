@@ -7,17 +7,29 @@ internal static class EntraOAuthEndpoints
 {
     #region Private methods
 
-    private static string Authority(AzureAdOptions options) => $"{options.Instance.TrimEnd('/')}/{options.TenantId}";
+    private static string Authority(AzureAdOptions options)
+    {
+        return $"{options.Instance.TrimEnd('/')}/{options.TenantId}";
+    }
 
     #endregion
 
     #region Public static methods
 
-    public static Uri AuthorizationUrl(AzureAdOptions options) => new($"{Authority(options)}/oauth2/v2.0/authorize");
+    public static Uri AuthorizationUrl(AzureAdOptions options)
+    {
+        return new($"{Authority(options)}/oauth2/v2.0/authorize");
+    }
 
-    public static Uri TokenUrl(AzureAdOptions options) => new($"{Authority(options)}/oauth2/v2.0/token");
+    public static Uri TokenUrl(AzureAdOptions options)
+    {
+        return new($"{Authority(options)}/oauth2/v2.0/token");
+    }
 
-    public static string AccessAsUserScope(AzureAdOptions options) => $"api://{options.ClientId}/{ApiScopes.AccessAsUser}";
+    public static string AccessAsUserScope(AzureAdOptions options)
+    {
+        return $"api://{options.ClientId}/{ApiScopes.AccessAsUser}";
+    }
 
     #endregion
 }

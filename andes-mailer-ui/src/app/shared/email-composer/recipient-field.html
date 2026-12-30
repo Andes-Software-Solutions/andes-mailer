@@ -1,0 +1,38 @@
+<div class="chips">
+  @for (address of value(); track address) {
+    <span class="chip ps-2">
+      <span class="chip-label" [title]="address">{{ address }}</span>
+      <button
+        type="button"
+        class="chip-x"
+        [attr.aria-label]="'Remove ' + address + ' from ' + label()"
+        [disabled]="readonly()"
+        (click)="remove(address)"
+      >
+        <i class="bi bi-x" aria-hidden="true"></i>
+      </button>
+    </span>
+  }
+  <app-email-autocomplete
+    class="entry"
+    plain
+    [inputId]="inputId()"
+    [describedBy]="inputId() + '-feedback'"
+    [placeholder]="value().length > 0 ? '' : placeholder()"
+    [suggest]="suggest()"
+    [readonly]="readonly()"
+    [(value)]="text"
+    (picked)="pick($event)"
+    (keydown)="onKey($event)"
+    (paste)="paste($event)"
+    (touch)="onBlur()"
+  />
+</div>
+<div class="small text-break" aria-live="polite" [id]="inputId() + '-feedback'">
+  @if (expanding(); as names) {
+    <span class="text-body-secondary">Adding {{ names }}…</span>
+  }
+  @if (feedback()) {
+    <span class="text-warning-emphasis">{{ feedback() }}</span>
+  }
+</div>

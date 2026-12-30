@@ -10,6 +10,7 @@ using Andes.Mailer.Repository.Sql.DbContexts;
 using Andes.Mailer.Service.Emails.Attachments;
 using Andes.Mailer.Service.Emails.Exceptions;
 using Andes.Mailer.Service.Exceptions;
+using Andes.Mailer.Service.Users;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -22,10 +23,10 @@ namespace Andes.Mailer.Service.Emails.Templates;
 public interface IEmailTemplateService
 {
     /// <summary>
-    /// Lists one page of a team's templates, ordered by name.
+    /// Lists one page of a team's templates.
     /// </summary>
     /// <param name="teamId">The team's id.</param>
-    /// <param name="action">The page to return.</param>
+    /// <param name="action">The page to return, its order, and the text to search for.</param>
     /// <param name="cancellationToken">A token that cancels the query.</param>
     /// <returns>The page.</returns>
     Task<PaginatedResponseDto<EmailTemplateSummaryDto>> ListAsync(Guid teamId, ListEmailTemplatesActionDto action, CancellationToken cancellationToken);
@@ -118,14 +119,53 @@ public sealed class EmailTemplateService(AndesMailerDbContext ctx, IAttachmentSt
         ArgumentNullException.ThrowIfNull(action);
 
         var templates = _ctx.EmailTemplates.AsNoTracking().Where(t => t.TeamId == teamId);
+        if (!string.IsNullOrWhiteSpace(action.Search))
+        {
+            var search = action.Search.Trim();
+            templates = templates.Where(t => t.Name.Contains(search) || t.Subject.Contains(search));
+        }
+
         var total = await templates.CountAsync(cancellationToken);
-        var items = await templates
-            .OrderBy(t => t.Name)
+        var ordered = action.Sort == EmailTemplateSorts.LastEdited
+            ? templates.OrderByDescending(t => t.DateModified)
+            : templates.OrderBy(t => t.Name);
+        var rows = await ordered
             .ThenBy(t => t.Id)
             .Skip((action.Page - 1) * action.PageSize)
             .Take(action.PageSize)
-            .Select(EmailTemplateMapper.MapToEmailTemplateSummaryDtoExpression)
+            .Select(t => new
+            {
+                t.Id,
+                t.ModifiedById,
+                t.Name,
+                t.Subject,
+                RecipientCount = t.Recipients.Count,
+                RecipientPreview = t.Recipients
+                    .OrderBy(r => r.RecipientTypeId)
+                    .ThenBy(r => r.Position)
+                    .Take(EmailTemplateLimits.RecipientPreviewCount)
+                    .Select(r => r.Address)
+                    .ToList(),
+                AttachmentCount = t.Attachments.Count,
+                t.DateCreated,
+                t.DateModified,
+            })
             .ToListAsync(cancellationToken);
+
+        var names = await _ctx.Users.GetNamesIncludingDeactivatedAsync([.. rows.Select(r => r.ModifiedById).Distinct()], cancellationToken);
+        List<EmailTemplateSummaryDto> items =
+        [
+            .. rows.Select(r => new EmailTemplateSummaryDto(
+                r.Id,
+                r.Name,
+                r.Subject,
+                r.RecipientCount,
+                r.RecipientPreview,
+                r.AttachmentCount,
+                r.DateCreated,
+                r.DateModified,
+                names[r.ModifiedById])),
+        ];
 
         return new PaginatedResponseDto<EmailTemplateSummaryDto>(items, action.Page, action.PageSize, total);
     }
@@ -133,13 +173,16 @@ public sealed class EmailTemplateService(AndesMailerDbContext ctx, IAttachmentSt
     /// <inheritdoc/>
     public async Task<EmailTemplateDto> GetAsync(Guid teamId, Guid id, CancellationToken cancellationToken)
     {
+        // One statement, because a split query throws when a save changes the rows between its statements.
         var template = await _ctx.EmailTemplates
             .AsNoTracking()
-            .Where(t => t.Id == id && t.TeamId == teamId)
-            .Select(EmailTemplateMapper.MapToEmailTemplateDtoExpression)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Include(t => t.Recipients)
+            .Include(t => t.Attachments)
+            .AsSingleQuery()
+            .FirstOrDefaultAsync(t => t.Id == id && t.TeamId == teamId, cancellationToken)
+            ?? throw new NotFoundException(NotFoundMessage);
 
-        return template ?? throw new NotFoundException(NotFoundMessage);
+        return await MapAsync(template, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -160,7 +203,7 @@ public sealed class EmailTemplateService(AndesMailerDbContext ctx, IAttachmentSt
         _ctx.Add(template);
         await SaveAsync(template, cancellationToken);
 
-        return EmailTemplateMapper.MapToEmailTemplateDto(template);
+        return await MapAsync(template, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -187,7 +230,7 @@ public sealed class EmailTemplateService(AndesMailerDbContext ctx, IAttachmentSt
         _ctx.Entry(template).State = EntityState.Modified;
         await SaveAsync(template, cancellationToken);
 
-        return EmailTemplateMapper.MapToEmailTemplateDto(template);
+        return await MapAsync(template, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -261,7 +304,7 @@ public sealed class EmailTemplateService(AndesMailerDbContext ctx, IAttachmentSt
             "One of the template's documents is no longer in storage. Remove it from the template and try again.",
             cancellationToken);
 
-        return EmailTemplateMapper.MapToEmailTemplateDto(template);
+        return await MapAsync(template, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -276,6 +319,13 @@ public sealed class EmailTemplateService(AndesMailerDbContext ctx, IAttachmentSt
     }
 
     #region Private methods
+
+    private async Task<EmailTemplateDto> MapAsync(EmailTemplate template, CancellationToken cancellationToken)
+    {
+        var names = await _ctx.Users.GetNamesIncludingDeactivatedAsync([template.AuthorId, template.ModifiedById], cancellationToken);
+
+        return EmailTemplateMapper.MapToEmailTemplateDto(template, names);
+    }
 
     // Keeps the rows of addresses that stay, so unchanged recipients are not rewritten.
     private void ApplyRecipients(EmailTemplate template, IReadOnlyList<EmailRecipientActionDto> recipients)

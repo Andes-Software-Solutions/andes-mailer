@@ -21,11 +21,6 @@ internal sealed class ValidationEndpointFilter<TRequest>(IValidator<TRequest> va
         }
 
         var result = await _validator.ValidateAsync(request, context.HttpContext.RequestAborted);
-        if (!result.IsValid)
-        {
-            return TypedResults.ValidationProblem(result.ToDictionary());
-        }
-
-        return await next(context);
+        return !result.IsValid ? TypedResults.ValidationProblem(result.ToDictionary()) : await next(context);
     }
 }

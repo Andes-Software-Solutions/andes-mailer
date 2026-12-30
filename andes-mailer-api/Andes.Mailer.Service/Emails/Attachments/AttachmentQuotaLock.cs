@@ -40,6 +40,9 @@ public sealed class AttachmentQuotaLock : IDisposable
     {
         private SemaphoreSlim? _stripe = stripe;
 
-        public void Dispose() => Interlocked.Exchange(ref _stripe, null)?.Release();
+        public void Dispose()
+        {
+            Interlocked.Exchange(ref _stripe, null)?.Release();
+        }
     }
 }

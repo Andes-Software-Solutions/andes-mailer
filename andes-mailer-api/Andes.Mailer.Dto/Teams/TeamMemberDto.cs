@@ -12,7 +12,7 @@ namespace Andes.Mailer.Dto.Teams;
 /// <param name="Email">The email address, in lowercase.</param>
 /// <param name="Role">One of the enumeration values that specifies the role the member holds in the team.</param>
 /// <param name="DateCreated">The moment the member was added to the team.</param>
-/// <param name="DateModified">The moment the membership last changed, or <see langword="null"/> if never.</param>
+/// <param name="DateModified">The moment the membership last changed, or was created if it never changed.</param>
 /// <param name="Version">The membership's row version as base64; send it back to change the member's role.</param>
 public sealed record TeamMemberDto(
     Guid UserId,
@@ -22,5 +22,5 @@ public sealed record TeamMemberDto(
     string Email,
     Roles Role,
     DateTimeOffset DateCreated,
-    DateTimeOffset? DateModified,
+    DateTimeOffset DateModified,
     string Version);

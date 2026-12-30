@@ -213,7 +213,10 @@ public sealed class IdempotencyIntegrationTests(SqlServerFixture fixture, Azurit
 
     #region Private methods
 
-    private static string UniqueName() => $"Team {Guid.NewGuid():N}";
+    private static string UniqueName()
+    {
+        return $"Team {Guid.NewGuid():N}";
+    }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, object? body, string? key)
     {
@@ -239,11 +242,14 @@ public sealed class IdempotencyIntegrationTests(SqlServerFixture fixture, Azurit
         return mailbox;
     }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
 
     #endregion
 }

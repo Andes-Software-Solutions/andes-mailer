@@ -17,11 +17,15 @@ internal static class TeamMemberEndpoints
 {
     #region Private methods
 
-    private static async Task<Ok<PaginatedResponseDto<TeamMemberDto>>> ListTeamMembers(Guid teamId, [AsParameters] ListTeamMembersActionDto action, ITeamMemberService members, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await members.ListAsync(teamId, action, cancellationToken));
+    private static async Task<Ok<PaginatedResponseDto<TeamMemberDto>>> ListTeamMembers(Guid teamId, [AsParameters] ListTeamMembersActionDto action, ITeamMemberService members, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await members.ListAsync(teamId, action, cancellationToken));
+    }
 
-    private static async Task<Ok<TeamMemberDto>> GetTeamMember(Guid teamId, Guid userId, ITeamMemberService members, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await members.GetAsync(teamId, userId, cancellationToken));
+    private static async Task<Ok<TeamMemberDto>> GetTeamMember(Guid teamId, Guid userId, ITeamMemberService members, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await members.GetAsync(teamId, userId, cancellationToken));
+    }
 
     private static async Task<Created<TeamMemberDto>> AddTeamMember(Guid teamId, AddTeamMemberActionDto action, ITeamMemberService members, CancellationToken cancellationToken)
     {
@@ -30,8 +34,10 @@ internal static class TeamMemberEndpoints
         return TypedResults.Created($"/api/teams/{teamId}/members/{member.UserId}", member);
     }
 
-    private static async Task<Ok<TeamMemberDto>> UpdateTeamMember(Guid teamId, Guid userId, UpdateTeamMemberActionDto action, ITeamMemberService members, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await members.UpdateRoleAsync(teamId, userId, action, cancellationToken));
+    private static async Task<Ok<TeamMemberDto>> UpdateTeamMember(Guid teamId, Guid userId, UpdateTeamMemberActionDto action, ITeamMemberService members, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await members.UpdateRoleAsync(teamId, userId, action, cancellationToken));
+    }
 
     private static async Task<NoContent> RemoveTeamMember(Guid teamId, Guid userId, ITeamMemberService members, CancellationToken cancellationToken)
     {

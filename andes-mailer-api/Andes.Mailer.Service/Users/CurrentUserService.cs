@@ -106,7 +106,10 @@ public sealed class CurrentUserService(AndesMailerDbContext ctx) : ICurrentUserS
 
     #region Private methods
 
-    private static List<Permissions> Sort(IEnumerable<Permissions> permissions) => [.. permissions.Distinct().Order()];
+    private static List<Permissions> Sort(IEnumerable<Permissions> permissions)
+    {
+        return [.. permissions.Distinct().Order()];
+    }
 
     #endregion
 }

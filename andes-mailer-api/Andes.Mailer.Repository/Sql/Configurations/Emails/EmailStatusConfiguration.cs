@@ -14,6 +14,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Emails;
 public sealed class EmailStatusConfiguration : BaseEnumEntityConfiguration<EmailStatus, EmailStatuses>
 {
     /// <inheritdoc/>
-    protected override void ConfigureEntity(EntityTypeBuilder<EmailStatus> builder) =>
+    protected override void ConfigureEntity(EntityTypeBuilder<EmailStatus> builder)
+    {
         builder.ToTable("EmailStatus", SqlSchemas.CoreRef);
+    }
 }

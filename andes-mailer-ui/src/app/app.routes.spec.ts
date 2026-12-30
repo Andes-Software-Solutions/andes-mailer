@@ -155,6 +155,28 @@ describe('routes', () => {
     expect(path()).toBe('/');
   });
 
+  it('opens the templates list and a template for a member', async () => {
+    const harness = await setup(signedInMsal());
+    seedSession(memberUser);
+
+    await harness.navigateByUrl('/templates', Shell);
+    expect(page(harness, 'app-templates')).not.toBeNull();
+
+    await harness.navigateByUrl('/templates/template-1', Shell);
+    expect(page(harness, 'app-template-editor')).not.toBeNull();
+  });
+
+  it('opens a new template only for those who manage templates', async () => {
+    const harness = await setup(signedInMsal());
+    seedSession(memberUser);
+    await harness.navigateByUrl('/templates/new');
+    expect(path()).toBe('/');
+
+    seedSession(memberUser, memberUser.teams[1].id);
+    await harness.navigateByUrl('/templates/new', Shell);
+    expect(page(harness, 'app-template-editor')?.textContent).toContain('Not saved yet');
+  });
+
   it('opens administration pages for an administrator', async () => {
     const harness = await setup(signedInMsal());
     seedSession(adminUser);

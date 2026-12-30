@@ -143,16 +143,23 @@ public sealed class IdempotencyEndpointFilterTests
     }
 
     [Fact]
-    public async Task InvokeAsync_KeyOverMaxLength_ThrowsValidation() =>
+    public async Task InvokeAsync_KeyOverMaxLength_ThrowsValidation()
+    {
         await Assert.ThrowsAsync<ValidationException>(() => _filter.InvokeAsync(CreateContext(new string('k', 129)), NextAsync).AsTask());
+    }
 
     [Fact]
-    public async Task InvokeAsync_NoObjectId_ThrowsForbidden() =>
+    public async Task InvokeAsync_NoObjectId_ThrowsForbidden()
+    {
         await Assert.ThrowsAsync<ForbiddenException>(() => _filter.InvokeAsync(CreateContext("key-1", anonymous: true), NextAsync).AsTask());
+    }
 
     #region Private methods
 
-    private static CreateTeamActionDto Body(string name) => new(name, null, "sales@contoso.com");
+    private static CreateTeamActionDto Body(string name)
+    {
+        return new(name, null, "sales@contoso.com");
+    }
 
     private static DefaultEndpointFilterInvocationContext CreateContext(
         string? key,

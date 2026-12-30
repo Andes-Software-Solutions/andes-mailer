@@ -6,7 +6,9 @@ namespace Andes.Mailer.Unit.Test.TestInfrastructure;
 
 public sealed class SampleEntityConfiguration : BaseModifiedEntityConfiguration<SampleEntity, Guid>
 {
-    // SQLite cannot generate a rowversion, and these tests don't exercise concurrency.
-    protected override void ConfigureEntity(EntityTypeBuilder<SampleEntity> builder) =>
-        builder.Ignore(e => e.Version);
+    // These tests don't exercise concurrency, and a removed stub carries no version to compare.
+    protected override void ConfigureEntity(EntityTypeBuilder<SampleEntity> builder)
+    {
+        builder.Property(e => e.Version).IsConcurrencyToken(false);
+    }
 }

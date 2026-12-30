@@ -8,8 +8,10 @@ public sealed class CreateUserActionDtoValidatorTests
     private readonly CreateUserActionDtoValidator _validator = new();
 
     [Fact]
-    public void Validate_EmailAddress_IsValid() =>
+    public void Validate_EmailAddress_IsValid()
+    {
         Assert.True(_validator.Validate(new CreateUserActionDto("ada@contoso.com")).IsValid);
+    }
 
     [Theory]
     [InlineData("")]

@@ -137,7 +137,7 @@ public sealed class EmailService(AndesMailerDbContext ctx, IDirectoryUserService
         var emails = _ctx.Emails.AsNoTracking().Where(e => e.TeamId == teamId);
         var total = await emails.CountAsync(cancellationToken);
         var items = await emails
-            .OrderByDescending(e => e.DateModified ?? e.DateCreated)
+            .OrderByDescending(e => e.DateModified)
             .ThenBy(e => e.Id)
             .Skip((action.Page - 1) * action.PageSize)
             .Take(action.PageSize)

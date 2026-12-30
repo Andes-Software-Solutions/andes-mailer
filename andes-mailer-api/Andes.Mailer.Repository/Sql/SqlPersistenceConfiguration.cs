@@ -2,6 +2,7 @@ using Andes.Mailer.Common.Validation;
 using Andes.Mailer.Repository.Sql.DbContexts;
 using Andes.Mailer.Repository.Sql.HealthChecks;
 using Andes.Mailer.Repository.Sql.Interceptors;
+using Andes.Mailer.Repository.Sql.Models;
 using Andes.Mailer.Repository.Sql.Options;
 
 using FluentValidation;
@@ -42,9 +43,11 @@ public static class SqlPersistenceConfiguration
             .ValidateOnStart();
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<AuditActor>();
         services.AddDbContext<AndesMailerDbContext>((sp, options) => options.UseAndesMailerSqlServer(
             sp.GetRequiredService<IOptions<SqlDbOptions>>().Value.ConnectionString,
             sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<AuditActor>(),
             retryOnFailure: true));
 
         return services;
@@ -56,12 +59,14 @@ public static class SqlPersistenceConfiguration
     /// <param name="options">The options builder to configure.</param>
     /// <param name="connectionString">The connection string.</param>
     /// <param name="time">The clock the interceptors stamp with.</param>
+    /// <param name="actor">The user the interceptors record as the one who made each change.</param>
     /// <param name="retryOnFailure"><see langword="true"/> to retry transient failures; otherwise, <see langword="false"/>. A test that wraps its work in a transaction needs <see langword="false"/>, because a retrying strategy rejects it.</param>
     /// <returns>The same builder, for chaining.</returns>
-    public static DbContextOptionsBuilder UseAndesMailerSqlServer(this DbContextOptionsBuilder options, string connectionString, TimeProvider time, bool retryOnFailure)
+    public static DbContextOptionsBuilder UseAndesMailerSqlServer(this DbContextOptionsBuilder options, string connectionString, TimeProvider time, AuditActor actor, bool retryOnFailure)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(actor);
 
         return options
             .UseSqlServer(connectionString, sql =>
@@ -72,7 +77,7 @@ public static class SqlPersistenceConfiguration
                     sql.EnableRetryOnFailure();
                 }
             })
-            .AddInterceptors(new DeactivationInterceptor(time), new AuditTimestampInterceptor(time));
+            .AddInterceptors(new DeactivationInterceptor(time), new AuditStampInterceptor(time, actor));
     }
 
     /// <summary>
@@ -83,8 +88,10 @@ public static class SqlPersistenceConfiguration
     /// <param name="tags">The tags that select the check.</param>
     /// <param name="timeout">The time after which the check fails.</param>
     /// <returns>The same builder, for chaining.</returns>
-    public static IHealthChecksBuilder AddAndesMailerSqlHealthCheck(this IHealthChecksBuilder builder, string name, IEnumerable<string> tags, TimeSpan timeout) =>
-        builder.AddCheck<SqlHealthCheck>(name, tags: tags, timeout: timeout);
+    public static IHealthChecksBuilder AddAndesMailerSqlHealthCheck(this IHealthChecksBuilder builder, string name, IEnumerable<string> tags, TimeSpan timeout)
+    {
+        return builder.AddCheck<SqlHealthCheck>(name, tags: tags, timeout: timeout);
+    }
 
     #endregion
 }

@@ -178,12 +178,16 @@ public sealed class GraphMailboxClientTests
 
     #region Private methods
 
-    private static OutgoingMessage Message(params OutgoingAttachment[] attachments) =>
-        new("Monthly report", "<p>Hello</p>", "ada@contoso.com", "Ada Lovelace", attachments);
+    private static OutgoingMessage Message(params OutgoingAttachment[] attachments)
+    {
+        return new("Monthly report", "<p>Hello</p>", "ada@contoso.com", "Ada Lovelace", attachments);
+    }
 
     // The Graph client owns the HttpClient it is given, so each test's client lives only as long as the test.
-    private GraphMailboxClient CreateClient(ScriptedHttpMessageHandler handler) =>
-        new(new GraphServiceClient(new HttpClient(handler, disposeHandler: false), new AnonymousAuthenticationProvider()), _store);
+    private GraphMailboxClient CreateClient(ScriptedHttpMessageHandler handler)
+    {
+        return new(new GraphServiceClient(new HttpClient(handler, disposeHandler: false), new AnonymousAuthenticationProvider()), _store);
+    }
 
     #endregion
 }

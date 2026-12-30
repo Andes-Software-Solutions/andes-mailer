@@ -19,7 +19,10 @@ public sealed class ContactGroupServiceTests : IAsyncLifetime
     private readonly IDirectoryUserService _directory = Substitute.For<IDirectoryUserService>();
     private Guid _callerId;
 
-    public async ValueTask InitializeAsync() => _callerId = (await _fixture.AddUserAsync("caller@contoso.com")).Id;
+    public async ValueTask InitializeAsync()
+    {
+        _callerId = (await _fixture.AddUserAsync("caller@contoso.com")).Id;
+    }
 
     public ValueTask DisposeAsync()
     {
@@ -110,6 +113,7 @@ public sealed class ContactGroupServiceTests : IAsyncLifetime
     {
         var team = await _fixture.AddTeamAsync();
         var created = await CreateGroupAsync(team.Id, "Clients", "a@fabrikam.com");
+        _fixture.Time.Advance(TimeSpan.FromMinutes(5));
         await using var ctx = _fixture.CreateContext();
 
         var updated = await CreateService(ctx).UpdateAsync(
@@ -119,8 +123,8 @@ public sealed class ContactGroupServiceTests : IAsyncLifetime
             new UpdateContactGroupActionDto("Clients", null, Members("a@fabrikam.com", "b@fabrikam.com"), created.Version),
             TestContext.Current.CancellationToken);
 
-        Assert.Null(created.DateModified);
-        Assert.NotNull(updated.DateModified);
+        Assert.Equal(created.DateCreated, created.DateModified);
+        Assert.Equal(_fixture.Time.GetUtcNow(), updated.DateModified);
     }
 
     [Fact]
@@ -328,14 +332,20 @@ public sealed class ContactGroupServiceTests : IAsyncLifetime
         var group = Assert.Single(page.Items);
         Assert.Equal("Ada Lovelace", group.CreatedByName);
         Assert.Equal(_fixture.Time.GetUtcNow(), group.DateCreated);
-        Assert.Null(group.DateModified);
+        Assert.Equal(group.DateCreated, group.DateModified);
     }
 
     #region Private methods
 
-    private static ContactGroupMemberActionDto[] Members(params string[] addresses) => [.. addresses.Select(a => new ContactGroupMemberActionDto(a))];
+    private static ContactGroupMemberActionDto[] Members(params string[] addresses)
+    {
+        return [.. addresses.Select(a => new ContactGroupMemberActionDto(a))];
+    }
 
-    private ContactGroupService CreateService(AndesMailerDbContext ctx) => new(ctx, _directory, _fixture.Time);
+    private ContactGroupService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, _directory, _fixture.Time);
+    }
 
     private async Task<ContactGroupDto> CreateGroupAsync(Guid teamId, string name, params string[] addresses)
     {

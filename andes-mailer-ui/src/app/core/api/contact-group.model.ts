@@ -7,7 +7,7 @@ export interface ContactGroupSummary {
   readonly memberPreview: readonly string[];
   readonly createdByName: string;
   readonly dateCreated: string;
-  readonly dateModified: string | null;
+  readonly dateModified: string;
 }
 
 export interface ContactGroupMember {
@@ -22,7 +22,7 @@ export interface ContactGroup {
   readonly description: string | null;
   readonly members: readonly ContactGroupMember[];
   readonly dateCreated: string;
-  readonly dateModified: string | null;
+  readonly dateModified: string;
   readonly version: string;
 }
 

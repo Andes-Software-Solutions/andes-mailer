@@ -9,9 +9,12 @@ public sealed class ThrowingEndpointStartupFilter : IStartupFilter
     public const string Path = "/test/throw";
     public const string ExceptionMessage = "Internal detail that must not reach the client.";
 
-    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+    {
+        return app =>
     {
         next(app);
         app.Map(Path, branch => branch.Run(_ => throw new InvalidOperationException(ExceptionMessage)));
     };
+    }
 }

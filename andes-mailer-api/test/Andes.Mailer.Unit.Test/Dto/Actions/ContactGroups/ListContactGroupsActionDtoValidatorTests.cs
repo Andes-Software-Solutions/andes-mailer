@@ -10,8 +10,10 @@ public sealed class ListContactGroupsActionDtoValidatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("clients")]
-    public void Validate_Page_IsValid(string? search) =>
+    public void Validate_Page_IsValid(string? search)
+    {
         Assert.True(_validator.Validate(new ListContactGroupsActionDto(search)).IsValid);
+    }
 
     [Fact]
     public void Validate_SearchOverMaxLength_FailsOnSearch()
@@ -25,6 +27,8 @@ public sealed class ListContactGroupsActionDtoValidatorTests
     [InlineData(0, 25)]
     [InlineData(1, 0)]
     [InlineData(1, 101)]
-    public void Validate_PageOutOfRange_IsInvalid(int page, int pageSize) =>
+    public void Validate_PageOutOfRange_IsInvalid(int page, int pageSize)
+    {
         Assert.False(_validator.Validate(new ListContactGroupsActionDto(null, page, pageSize)).IsValid);
+    }
 }

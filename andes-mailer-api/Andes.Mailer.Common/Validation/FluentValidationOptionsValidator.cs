@@ -23,11 +23,8 @@ internal sealed class FluentValidationOptionsValidator<TOptions>(string? name, I
         using var scope = _services.CreateScope();
         var validator = scope.ServiceProvider.GetRequiredService<IValidator<TOptions>>();
         var result = validator.Validate(options);
-        if (result.IsValid)
-        {
-            return ValidateOptionsResult.Success;
-        }
-
-        return ValidateOptionsResult.Fail(result.Errors.Select(e => $"{typeof(TOptions).Name}.{e.PropertyName}: {e.ErrorMessage}"));
+        return result.IsValid
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail(result.Errors.Select(e => $"{typeof(TOptions).Name}.{e.PropertyName}: {e.ErrorMessage}"));
     }
 }

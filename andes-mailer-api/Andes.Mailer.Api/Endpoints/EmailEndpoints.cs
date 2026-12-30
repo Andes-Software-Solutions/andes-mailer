@@ -17,11 +17,15 @@ internal static class EmailEndpoints
 {
     #region Private methods
 
-    private static async Task<Ok<PaginatedResponseDto<EmailSummaryDto>>> ListEmails(Guid teamId, [AsParameters] ListEmailsActionDto action, IEmailService emails, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await emails.ListAsync(teamId, action, cancellationToken));
+    private static async Task<Ok<PaginatedResponseDto<EmailSummaryDto>>> ListEmails(Guid teamId, [AsParameters] ListEmailsActionDto action, IEmailService emails, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await emails.ListAsync(teamId, action, cancellationToken));
+    }
 
-    private static async Task<Ok<EmailDto>> GetEmail(Guid teamId, Guid id, IEmailService emails, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await emails.GetAsync(teamId, id, cancellationToken));
+    private static async Task<Ok<EmailDto>> GetEmail(Guid teamId, Guid id, IEmailService emails, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await emails.GetAsync(teamId, id, cancellationToken));
+    }
 
     private static async Task<Created<EmailDto>> CreateEmail(Guid teamId, CreateEmailActionDto action, ClaimsPrincipal caller, IEmailService emails, CancellationToken cancellationToken)
     {
@@ -44,8 +48,10 @@ internal static class EmailEndpoints
         return TypedResults.Created($"/api/teams/{teamId}/emails/{email.Id}", email);
     }
 
-    private static async Task<Ok<EmailDto>> UpdateEmail(Guid teamId, Guid id, UpdateEmailActionDto action, IEmailService emails, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await emails.UpdateAsync(teamId, id, action, cancellationToken));
+    private static async Task<Ok<EmailDto>> UpdateEmail(Guid teamId, Guid id, UpdateEmailActionDto action, IEmailService emails, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await emails.UpdateAsync(teamId, id, action, cancellationToken));
+    }
 
     private static async Task<NoContent> DeleteEmail(Guid teamId, Guid id, IEmailService emails, CancellationToken cancellationToken)
     {
@@ -62,8 +68,10 @@ internal static class EmailEndpoints
         return TypedResults.Accepted($"/api/teams/{teamId}/emails/{email.Id}/deliveries", email);
     }
 
-    private static async Task<Ok<EmailDto>> UnscheduleEmail(Guid teamId, Guid id, EmailVersionActionDto action, IEmailSendService sending, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await sending.UnscheduleAsync(teamId, id, action, cancellationToken));
+    private static async Task<Ok<EmailDto>> UnscheduleEmail(Guid teamId, Guid id, EmailVersionActionDto action, IEmailSendService sending, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await sending.UnscheduleAsync(teamId, id, action, cancellationToken));
+    }
 
     private static async Task<Accepted<EmailDto>> RetryEmail(Guid teamId, Guid id, EmailVersionActionDto action, IEmailSendService sending, CancellationToken cancellationToken)
     {
@@ -72,8 +80,10 @@ internal static class EmailEndpoints
         return TypedResults.Accepted($"/api/teams/{teamId}/emails/{email.Id}/deliveries", email);
     }
 
-    private static async Task<Ok<IReadOnlyList<EmailDeliveryDto>>> ListEmailDeliveries(Guid teamId, Guid id, IEmailSendService sending, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await sending.ListDeliveriesAsync(teamId, id, cancellationToken));
+    private static async Task<Ok<IReadOnlyList<EmailDeliveryDto>>> ListEmailDeliveries(Guid teamId, Guid id, IEmailSendService sending, CancellationToken cancellationToken)
+    {
+        return TypedResults.Ok(await sending.ListDeliveriesAsync(teamId, id, cancellationToken));
+    }
 
     #endregion
 

@@ -199,6 +199,9 @@ public sealed class TeamServiceTests : IDisposable
     {
         var team = await _fixture.AddTeamAsync("Sales", "sales@contoso.com");
         var caller = await _fixture.AddUserAsync("ada@contoso.com");
+
+        // The settings are the ones already saved, so DateModified is the change that sends the UPDATE.
+        _fixture.Time.Advance(TimeSpan.FromMinutes(5));
         await using var ctx = _fixture.CreateContext();
 
         await Assert.ThrowsAsync<ConflictException>(() => CreateService(ctx).UpdateAsync(
@@ -298,14 +301,22 @@ public sealed class TeamServiceTests : IDisposable
         Assert.All(page.Items, t => Assert.Null(t.Role));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     #region Private methods
 
-    private static UpdateTeamActionDto Settings(string name, string? description, string serviceAccountEmail, byte[] version) =>
-        new(name, description, serviceAccountEmail, TeamColors.Mint, null, 50, Convert.ToBase64String(version));
+    private static UpdateTeamActionDto Settings(string name, string? description, string serviceAccountEmail, byte[] version)
+    {
+        return new(name, description, serviceAccountEmail, TeamColors.Mint, null, 50, Convert.ToBase64String(version));
+    }
 
-    private TeamService CreateService(AndesMailerDbContext ctx) => new(ctx, _directory, new PermissionService(ctx));
+    private TeamService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, _directory, new PermissionService(ctx));
+    }
 
     private async Task DeactivateAsync(Guid id)
     {

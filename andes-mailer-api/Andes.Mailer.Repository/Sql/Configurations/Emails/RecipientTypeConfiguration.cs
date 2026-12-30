@@ -14,6 +14,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Emails;
 public sealed class RecipientTypeConfiguration : BaseEnumEntityConfiguration<RecipientType, RecipientTypes>
 {
     /// <inheritdoc/>
-    protected override void ConfigureEntity(EntityTypeBuilder<RecipientType> builder) =>
+    protected override void ConfigureEntity(EntityTypeBuilder<RecipientType> builder)
+    {
         builder.ToTable("RecipientType", SqlSchemas.CoreRef);
+    }
 }

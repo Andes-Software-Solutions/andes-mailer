@@ -17,8 +17,7 @@ Andes Mailer will send email on behalf of teams, and a message takes work to pre
 
 These are not built, and the API makes no provision for them:
 
-- The UI: the TipTap compose screen, the recipient picker, upload progress, and the template screens.
-- The picker itself. The API side exists: [`GET /api/users/directory`](users-and-permissions.md#search-the-directory) suggests directory accounts as someone types.
+- The UI for emails: the compose screen with its upload progress. The editing pieces it will use exist and serve [email templates](email-templates.md#the-ui) today; see [The email composer](ui-design-system.md#the-email-composer).
 - Sending a draft through Microsoft Graph.
 - Inline images in the body (the sanitizer removes `img`; see [Body sanitization](#body-sanitization)).
 - Running more than one API instance (see [Scaling out](#scaling-out)).
@@ -51,7 +50,7 @@ The enums are in `Andes.Mailer.Common/Enums/`. Like the roles and permissions, t
 | `Subject` | Up to 255 characters, trimmed. May be empty. |
 | `BodyHtml` | The sanitized HTML body, `nvarchar(max)`. The request may carry up to 1,000,000 characters. |
 | `StatusId` | `Draft` today. `Sent` is reserved until sending is built. |
-| `DateCreated`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as [`[Core].[User]`](users-and-permissions.md#coreuser). |
+| `DateCreated`, `ModifiedById`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as [`[Core].[User]`](users-and-permissions.md#coreuser). |
 
 Deactivating the team hides its emails with it (the `TeamDeactivation` query filter), without touching their rows. Deleting an email soft-deletes it. Its recipients and attachments disappear from queries with it (their query filters follow the email's `DateDeactivated`), but their rows and any stored documents stay; see [Known limitations](#known-limitations).
 
@@ -78,7 +77,7 @@ A recipient has no soft delete. When you save a draft without an address it had 
 | `BlobName` | `{emailId:N}/{attachmentId:N}`: both ids as 32 hex digits, so a draft's documents share a prefix. A template's documents live in the same container under `templates/{templateId:N}/{attachmentId:N}`, so the two kinds of name never collide. A draft made from a template, or by duplicating another email, gets its own copy of each document under this pattern. |
 | `StatusId`, `FailureReason` | Where the upload stands. A failure carries a short message to show the user. |
 | `ContentHash` | The SHA-256 of the document, `binary(32)` and nullable. An upload compares it to the email's other attachments to refuse a document that is already attached; see [Duplicate documents](#duplicate-documents). Null on rows saved before the column existed, and never exposed in the [attachment object](#the-attachment-object). A document copied into a new draft keeps its hash. |
-| `DateCreated`, `DateModified`, `DateDeactivated`, `Version` | Removing an attachment soft-deletes it. |
+| `DateCreated`, `ModifiedById`, `DateModified`, `DateDeactivated`, `Version` | The same [audit columns](users-and-permissions.md#coreuser). Removing an attachment soft-deletes it. The upload worker records the System user when it finishes, so an uploaded document usually does not show who attached it. |
 
 ## Endpoints
 
@@ -124,10 +123,12 @@ The signed-in user becomes the email's `authorId` on create. Any member of the t
   ],
   "attachments": [],
   "dateCreated": "2026-11-14T18:02:11+00:00",
-  "dateModified": null,
+  "dateModified": "2026-11-14T18:02:11+00:00",
   "version": "AAAAAAAAB9E="
 }
 ```
+
+`dateModified` is never null; it equals `dateCreated` until the first change.
 
 `authorId` is the Entra object id of the team member who started the draft. Look the name up in [the team's members](teams.md#team-members); a member who has since left the team still has a user row, but no longer appears in that list.
 
@@ -463,4 +464,4 @@ Calling the email routes needs a [team](teams.md): create one as the seeded admi
 - **A single instance only.** See [Scaling out](#scaling-out).
 - **No malware scanning.** The content check confirms a file's type, not that it is safe. Treat a download as untrusted.
 - **Recipient names do not refresh.** A recipient's `userId` and `displayName` are set when the address is added, and a duplicated email carries them over unchanged.
-- **No UI.** The UI has no screens for emails, attachments, or templates yet.
+- **No UI for emails.** The UI has no screens for drafts or their attachments yet; [templates](email-templates.md#the-ui) have their own.

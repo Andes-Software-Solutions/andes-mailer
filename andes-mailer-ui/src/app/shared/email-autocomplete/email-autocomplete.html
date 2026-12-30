@@ -1,4 +1,5 @@
 <input
+  #field
   type="email"
   class="form-control"
   role="combobox"
@@ -10,6 +11,7 @@
   [attr.aria-activedescendant]="activeId()"
   [attr.aria-describedby]="describedBy() || null"
   [attr.aria-invalid]="showInvalid() || null"
+  [class.plain]="plain()"
   [class.is-invalid]="showInvalid()"
   [placeholder]="placeholder()"
   [value]="value()"
@@ -32,7 +34,11 @@
       <li class="dropdown-item-text text-danger small" role="presentation">{{ errorMessage() }}</li>
     }
     @case ('done') {
-      @for (suggestion of suggestions(); track suggestion.email; let index = $index) {
+      @for (
+        suggestion of suggestions();
+        track suggestion.group?.id ?? suggestion.email;
+        let index = $index
+      ) {
         <li
           class="dropdown-item"
           role="option"
@@ -42,9 +48,15 @@
           [class.active]="index === active()"
         >
           <span class="d-block fw-semibold text-truncate">{{ suggestion.label }}</span>
-          <span class="d-block small text-body-secondary text-truncate">{{
-            suggestion.email
-          }}</span>
+          <span class="d-block small text-body-secondary text-truncate">
+            @if (suggestion.group; as group) {
+              <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+              Email group · {{ group.memberCount }}
+              {{ group.memberCount === 1 ? 'person' : 'people' }}
+            } @else {
+              {{ suggestion.email }}
+            }
+          </span>
         </li>
       } @empty {
         <li class="dropdown-item-text text-body-secondary small" role="presentation">

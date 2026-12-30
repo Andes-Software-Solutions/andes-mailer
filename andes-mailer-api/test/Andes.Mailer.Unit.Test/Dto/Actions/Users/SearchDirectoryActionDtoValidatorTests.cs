@@ -14,8 +14,10 @@ public sealed class SearchDirectoryActionDtoValidatorTests
     [InlineData("o'brien")]
     [InlineData("ana.rojas+news@contoso-mail.com")]
     [InlineData("first_last")]
-    public void Validate_Query_IsValid(string query) =>
+    public void Validate_Query_IsValid(string query)
+    {
         Assert.True(_validator.Validate(new SearchDirectoryActionDto(query)).IsValid);
+    }
 
     [Theory]
     [InlineData("")]
@@ -41,8 +43,10 @@ public sealed class SearchDirectoryActionDtoValidatorTests
     }
 
     [Fact]
-    public void Validate_MaxLengthQueryWithSurroundingSpaces_IsValid() =>
+    public void Validate_MaxLengthQueryWithSurroundingSpaces_IsValid()
+    {
         Assert.True(_validator.Validate(new SearchDirectoryActionDto($"  {new string('a', DirectorySearchLimits.QueryMaxLength)}  ")).IsValid);
+    }
 
     [Theory]
     [InlineData(0)]

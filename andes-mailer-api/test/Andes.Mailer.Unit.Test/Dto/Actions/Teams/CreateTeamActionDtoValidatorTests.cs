@@ -10,8 +10,10 @@ public sealed class CreateTeamActionDtoValidatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("Invoices to customers")]
-    public void Validate_Team_IsValid(string? description) =>
+    public void Validate_Team_IsValid(string? description)
+    {
         Assert.True(_validator.Validate(new CreateTeamActionDto("Sales", description, "sales@contoso.com")).IsValid);
+    }
 
     [Fact]
     public void Validate_EmptyName_FailsOnName()

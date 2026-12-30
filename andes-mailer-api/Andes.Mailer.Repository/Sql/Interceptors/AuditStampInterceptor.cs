@@ -1,13 +1,15 @@
 using Andes.Mailer.Entity.Base;
+using Andes.Mailer.Repository.Sql.Models;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Andes.Mailer.Repository.Sql.Interceptors;
 
-internal sealed class AuditTimestampInterceptor(TimeProvider time) : SaveChangesInterceptor
+internal sealed class AuditStampInterceptor(TimeProvider time, AuditActor actor) : SaveChangesInterceptor
 {
     private readonly TimeProvider _time = time;
+    private readonly AuditActor _actor = actor;
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -30,14 +32,20 @@ internal sealed class AuditTimestampInterceptor(TimeProvider time) : SaveChanges
         var now = _time.GetUtcNow();
         foreach (var entry in ctx.ChangeTracker.Entries<IBaseCreatedEntity>())
         {
-            switch (entry.State)
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
             {
-                case EntityState.Added:
-                    entry.Entity.DateCreated = now;
-                    break;
-                case EntityState.Modified when entry.Entity is IBaseModifiedEntity modified:
-                    modified.DateModified = now;
-                    break;
+                continue;
+            }
+
+            if (entry.State is EntityState.Added)
+            {
+                entry.Entity.DateCreated = now;
+            }
+
+            if (entry.Entity is IBaseModifiedEntity modified)
+            {
+                modified.DateModified = now;
+                modified.ModifiedById = _actor.UserId;
             }
         }
     }

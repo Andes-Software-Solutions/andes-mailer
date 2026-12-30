@@ -38,7 +38,10 @@ public sealed class EntraOAuthEndpointsTests
 
     #region Private methods
 
-    private static AzureAdOptions CreateOptions(string instance) => new() { Instance = instance, TenantId = TenantId, ClientId = ClientId };
+    private static AzureAdOptions CreateOptions(string instance)
+    {
+        return new() { Instance = instance, TenantId = TenantId, ClientId = ClientId };
+    }
 
     #endregion
 }

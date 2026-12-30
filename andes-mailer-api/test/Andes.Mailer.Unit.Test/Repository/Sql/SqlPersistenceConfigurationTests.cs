@@ -1,6 +1,7 @@
 using Andes.Mailer.Repository.Sql;
 using Andes.Mailer.Repository.Sql.DbContexts;
 using Andes.Mailer.Repository.Sql.Interceptors;
+using Andes.Mailer.Repository.Sql.Models;
 using Andes.Mailer.Repository.Sql.Options;
 
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,7 @@ public sealed class SqlPersistenceConfigurationTests
         Assert.Collection(
             interceptors,
             interceptor => Assert.IsType<DeactivationInterceptor>(interceptor),
-            interceptor => Assert.IsType<AuditTimestampInterceptor>(interceptor));
+            interceptor => Assert.IsType<AuditStampInterceptor>(interceptor));
     }
 
     [Fact]
@@ -50,7 +51,15 @@ public sealed class SqlPersistenceConfigurationTests
     {
         var builder = new DbContextOptionsBuilder<AndesMailerDbContext>();
 
-        Assert.Throws<ArgumentNullException>(() => builder.UseAndesMailerSqlServer(ConnectionString, null!, retryOnFailure: true));
+        Assert.Throws<ArgumentNullException>(() => builder.UseAndesMailerSqlServer(ConnectionString, null!, new AuditActor(), retryOnFailure: true));
+    }
+
+    [Fact]
+    public void UseAndesMailerSqlServer_NullActor_Throws()
+    {
+        var builder = new DbContextOptionsBuilder<AndesMailerDbContext>();
+
+        Assert.Throws<ArgumentNullException>(() => builder.UseAndesMailerSqlServer(ConnectionString, TimeProvider.System, null!, retryOnFailure: true));
     }
 
     [Fact]
@@ -75,7 +84,7 @@ public sealed class SqlPersistenceConfigurationTests
     private static DbContextOptions<AndesMailerDbContext> BuildOptions(bool retryOnFailure)
     {
         var builder = new DbContextOptionsBuilder<AndesMailerDbContext>();
-        builder.UseAndesMailerSqlServer(ConnectionString, TimeProvider.System, retryOnFailure);
+        builder.UseAndesMailerSqlServer(ConnectionString, TimeProvider.System, new AuditActor(), retryOnFailure);
 
         return builder.Options;
     }

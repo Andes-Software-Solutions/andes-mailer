@@ -14,6 +14,8 @@ namespace Andes.Mailer.Repository.Sql.Configurations.Emails;
 public sealed class DocumentTypeConfiguration : BaseEnumEntityConfiguration<DocumentType, DocumentTypes>
 {
     /// <inheritdoc/>
-    protected override void ConfigureEntity(EntityTypeBuilder<DocumentType> builder) =>
+    protected override void ConfigureEntity(EntityTypeBuilder<DocumentType> builder)
+    {
         builder.ToTable("DocumentType", SqlSchemas.CoreRef);
+    }
 }

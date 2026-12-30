@@ -276,23 +276,30 @@ public sealed partial class AttachmentUploadProcessor(
     }
 
     // The tracked row, so the status changes below save through the same context and keep its version check.
-    private static async Task<IStagedAttachment?> FindAsync(AndesMailerDbContext ctx, StagedAttachmentJob job, CancellationToken cancellationToken) =>
-        job.Owner switch
+    private static async Task<IStagedAttachment?> FindAsync(AndesMailerDbContext ctx, StagedAttachmentJob job, CancellationToken cancellationToken)
+    {
+        return job.Owner switch
         {
             AttachmentOwners.Email => await ctx.EmailAttachments.FirstOrDefaultAsync(a => a.Id == job.Id, cancellationToken),
             AttachmentOwners.Template => await ctx.EmailTemplateAttachments.FirstOrDefaultAsync(a => a.Id == job.Id, cancellationToken),
             _ => throw new UnreachableException($"Unknown attachment owner {job.Owner}."),
         };
+    }
 
-    private static Task<AttachmentStatuses?> StatusOfAsync(AndesMailerDbContext ctx, StagedAttachmentJob job, CancellationToken cancellationToken) =>
-        job.Owner switch
+    private static Task<AttachmentStatuses?> StatusOfAsync(AndesMailerDbContext ctx, StagedAttachmentJob job, CancellationToken cancellationToken)
+    {
+        return job.Owner switch
         {
             AttachmentOwners.Email => ctx.EmailAttachments.Where(a => a.Id == job.Id).Select(a => (AttachmentStatuses?)a.StatusId).FirstOrDefaultAsync(cancellationToken),
             AttachmentOwners.Template => ctx.EmailTemplateAttachments.Where(a => a.Id == job.Id).Select(a => (AttachmentStatuses?)a.StatusId).FirstOrDefaultAsync(cancellationToken),
             _ => throw new UnreachableException($"Unknown attachment owner {job.Owner}."),
         };
+    }
 
-    private static bool IsPending(AttachmentStatuses status) => status is AttachmentStatuses.Pending or AttachmentStatuses.Uploading;
+    private static bool IsPending(AttachmentStatuses status)
+    {
+        return status is AttachmentStatuses.Pending or AttachmentStatuses.Uploading;
+    }
 
     private void Settle(Guid attachmentId)
     {

@@ -48,7 +48,10 @@ public sealed class User : BaseModifiedEntity<Guid>
     /// <param name="firstName">The first name.</param>
     /// <param name="lastName">The last name.</param>
     /// <returns>The two names joined by a space, without a leading or trailing space when either is empty.</returns>
-    public static string ComposeFullName(string firstName, string lastName) => $"{firstName} {lastName}".Trim();
+    public static string ComposeFullName(string firstName, string lastName)
+    {
+        return $"{firstName} {lastName}".Trim();
+    }
 
     #endregion
 }

@@ -13,8 +13,11 @@ public sealed class TeamMemberActionDtoValidatorTests
     [Theory]
     [InlineData(Roles.TeamAdministrator)]
     [InlineData(Roles.TeamMember)]
-    public void Validate_AddWithTeamRole_IsValid(Roles role) =>
+    public void Validate_AddWithTeamRole_IsValid(Roles role)
+    {
         Assert.True(_addValidator.Validate(new AddTeamMemberActionDto("ada@contoso.com", role)).IsValid);
+    }
+
 
     [Theory]
     [InlineData(Roles.Administrator)]
@@ -37,8 +40,11 @@ public sealed class TeamMemberActionDtoValidatorTests
     }
 
     [Fact]
-    public void Validate_UpdateWithTeamRole_IsValid() =>
+    public void Validate_UpdateWithTeamRole_IsValid()
+    {
         Assert.True(_updateValidator.Validate(new UpdateTeamMemberActionDto(Roles.TeamAdministrator, _version)).IsValid);
+    }
+
 
     [Fact]
     public void Validate_UpdateToAdministrator_FailsOnRole()

@@ -15,7 +15,7 @@ namespace Andes.Mailer.Dto.Teams;
 /// <param name="MemberCount">The number of active members.</param>
 /// <param name="AdministratorCount">The number of active members who are team administrators.</param>
 /// <param name="DateCreated">The moment the team was created.</param>
-/// <param name="DateModified">The moment the team last changed, or <see langword="null"/> if never.</param>
+/// <param name="DateModified">The moment the team last changed, or was created if it never changed.</param>
 /// <param name="Version">The row version as base64; send it back to update the team.</param>
 public sealed record TeamDto(
     Guid Id,
@@ -28,5 +28,5 @@ public sealed record TeamDto(
     int MemberCount,
     int AdministratorCount,
     DateTimeOffset DateCreated,
-    DateTimeOffset? DateModified,
+    DateTimeOffset DateModified,
     string Version);

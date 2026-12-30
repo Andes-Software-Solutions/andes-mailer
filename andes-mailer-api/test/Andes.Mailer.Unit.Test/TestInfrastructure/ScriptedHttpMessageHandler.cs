@@ -10,12 +10,18 @@ public sealed class ScriptedHttpMessageHandler(Func<HttpRequestMessage, HttpResp
 
     public List<RecordedRequest> Requests { get; } = [];
 
-    public static HttpResponseMessage Json(HttpStatusCode status, string json) => new(status)
+    public static HttpResponseMessage Json(HttpStatusCode status, string json)
     {
-        Content = new StringContent(json, Encoding.UTF8, "application/json"),
-    };
+        return new(status)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+    }
 
-    public static HttpResponseMessage Empty(HttpStatusCode status) => new(status);
+    public static HttpResponseMessage Empty(HttpStatusCode status)
+    {
+        return new(status);
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

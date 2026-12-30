@@ -4,6 +4,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -14,37 +15,69 @@ import {
 } from '@angular/core';
 import { FormValueControl } from '@angular/forms/signals';
 import { Editor } from '@tiptap/core';
+import { TextAlign } from '@tiptap/extension-text-align';
 import { StarterKit } from '@tiptap/starter-kit';
+import { RichTextToolbar, ToolbarItem, toolbarGroups } from './rich-text-toolbar';
 
 let nextId = 0;
 
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
 /**
- * A small HTML editor with bold, italic, and links, for text that ends up in an email, such as a
- * signature. Binds with `[formField]` and holds the HTML as a string. The API sanitizes it again,
- * so this only shapes what can be typed.
+ * An HTML editor for text that ends up in an email: a signature with the `basic` toolbar, or a whole
+ * message with the `full` one. Binds with `[formField]` and holds the HTML as a string. The API
+ * sanitizes it again, so this only shapes what can be typed.
+ *
+ * With `toolbar="none"` and `readonly` it shows stored HTML. Prefer that to `[innerHTML]`, whose
+ * sanitizer drops text alignment.
  */
 @Component({
   selector: 'app-rich-text-editor',
   styleUrl: './rich-text-editor.scss',
   templateUrl: './rich-text-editor.html',
-  host: { '[class.is-disabled]': 'disabled() || readonly()' },
+  host: {
+    '[class.is-disabled]': "toolbar() !== 'none' && !editable()",
+    '[class.is-framed]': "toolbar() === 'basic'",
+  },
 })
 export class RichTextEditor implements FormValueControl<string> {
   private readonly _surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly _linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _injector = inject(Injector);
   private _editor: Editor | null = null;
 
   readonly value = model('');
   readonly disabled = input(false);
   readonly readonly = input(false);
+  readonly invalid = input(false);
+  readonly touched = input(false);
   /** The editor's accessible name; it has no visible `<label>` of its own. */
   readonly label = input.required<string>();
   readonly describedBy = input('');
+  /** Decides what can be typed too, so it is read once, when the editor is created. */
+  readonly toolbar = input<RichTextToolbar>('basic');
+  /** Shown while the document is empty; line breaks are kept. */
+  readonly placeholder = input('');
   readonly touch = output<void>();
 
   protected readonly linkFieldId = `rte-link-${++nextId}`;
-  protected readonly active = signal({ bold: false, italic: false, link: false });
+  protected readonly groups = computed(() => toolbarGroups[this.toolbar()]);
+  protected readonly editable = computed(() => !this.disabled() && !this.readonly());
+  protected readonly active = signal<readonly string[]>([], { equal: sameIds });
+  protected readonly unavailable = signal<readonly string[]>([], { equal: sameIds });
+
+  protected readonly lastUsed = signal('');
+  /** The one button Tab reaches; the arrow keys move between the others. */
+  protected readonly tabStop = computed(() => {
+    const usable = this.groups()
+      .flat()
+      .filter(({ id }) => !this.unavailable().includes(id));
+
+    return (usable.find(({ id }) => id === this.lastUsed()) ?? usable[0])?.id;
+  });
   protected readonly linkOpen = signal(false);
   protected readonly linkUrl = signal('');
 
@@ -52,18 +85,22 @@ export class RichTextEditor implements FormValueControl<string> {
     const destroyRef = inject(DestroyRef);
 
     afterNextRender(() => {
+      const full = this.toolbar() !== 'basic';
       const editor = new Editor({
         element: this._surface().nativeElement,
         content: this.value(),
-        editable: !this.disabled() && !this.readonly(),
+        editable: this.editable(),
         extensions: [
           StarterKit.configure({
-            heading: false,
-            blockquote: false,
-            code: false,
-            codeBlock: false,
-            horizontalRule: false,
-            strike: false,
+            heading: full && { levels: [1, 2, 3] },
+            horizontalRule: full && {},
+            strike: full && {},
+            blockquote: full && {},
+            code: full && {},
+            codeBlock: full && {},
+            // It would end a message whose last block is a heading or a list with a blank line, and
+            // report that as an edit nobody made.
+            trailingNode: !full && {},
             link: {
               openOnClick: false,
               autolink: true,
@@ -71,23 +108,33 @@ export class RichTextEditor implements FormValueControl<string> {
               defaultProtocol: 'https',
             },
           }),
+          ...(full ? [TextAlign.configure({ types: ['heading', 'paragraph'] })] : []),
         ],
         editorProps: {
           attributes: {
-            role: 'textbox',
-            'aria-multiline': 'true',
+            ...(this.toolbar() === 'none'
+              ? { role: 'group' }
+              : { role: 'textbox', 'aria-multiline': 'true' }),
             'aria-label': this.label(),
             ...(this.describedBy() ? { 'aria-describedby': this.describedBy() } : {}),
-            class: 'rte-doc',
+            ...(this.placeholder() ? { 'aria-placeholder': this.placeholder() } : {}),
+            class: full ? 'rte-doc rte-message' : 'rte-doc',
           },
         },
         onUpdate: ({ editor: current }) => this.value.set(current.isEmpty ? '' : current.getHTML()),
-        onSelectionUpdate: ({ editor: current }) => this.syncActive(current),
-        onTransaction: ({ editor: current }) => this.syncActive(current),
-        onBlur: () => this.touch.emit(),
+        onTransaction: ({ editor: current }) => this.syncToolbar(current),
+        onBlur: ({ event }) => {
+          // Going to the toolbar or the link box is still working on the text.
+          const next = event.relatedTarget;
+
+          if (!(next instanceof Node && this._host.nativeElement.contains(next))) {
+            this.touch.emit();
+          }
+        },
       });
 
       this._editor = editor;
+      this.syncToolbar(editor);
       destroyRef.onDestroy(() => editor.destroy());
     });
 
@@ -103,18 +150,45 @@ export class RichTextEditor implements FormValueControl<string> {
 
     // The signals are read before the editor exists too, so the effect tracks them from its first run.
     effect(() => {
-      const editable = !this.disabled() && !this.readonly();
+      const editable = this.editable();
 
-      this._editor?.setEditable(editable);
+      // Without an update event: it would write TipTap's own spelling of the HTML into the form, which
+      // then differs from what the API stored although nobody typed.
+      this._editor?.setEditable(editable, false);
     });
   }
 
-  protected toggleBold(): void {
-    this._editor?.chain().focus().toggleBold().run();
+  focus(): void {
+    this._editor?.commands.focus();
   }
 
-  protected toggleItalic(): void {
-    this._editor?.chain().focus().toggleItalic().run();
+  protected use(item: ToolbarItem): void {
+    if (!item.run) {
+      this.openLink();
+    } else if (this._editor) {
+      item.run(this._editor.chain().focus()).run();
+    }
+  }
+
+  protected onToolbarKey(event: KeyboardEvent): void {
+    const button = event.currentTarget as HTMLButtonElement;
+    const toolbar = button.closest('[role="toolbar"]');
+    const buttons = [
+      ...(toolbar?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
+    ];
+    const index = buttons.indexOf(button);
+    const targets: Readonly<Record<string, number>> = {
+      ArrowLeft: index - 1,
+      ArrowRight: (index + 1) % buttons.length,
+      Home: 0,
+      End: -1,
+    };
+    const target = targets[event.key];
+
+    if (target !== undefined) {
+      event.preventDefault();
+      buttons.at(target)?.focus();
+    }
   }
 
   protected openLink(): void {
@@ -150,11 +224,12 @@ export class RichTextEditor implements FormValueControl<string> {
     this.linkUrl.set((event.target as HTMLInputElement).value);
   }
 
-  private syncActive(editor: Editor): void {
-    this.active.set({
-      bold: editor.isActive('bold'),
-      italic: editor.isActive('italic'),
-      link: editor.isActive('link'),
-    });
+  private syncToolbar(editor: Editor): void {
+    const items = this.groups().flat();
+
+    this.active.set(items.filter((item) => item.active?.(editor)).map(({ id }) => id));
+    this.unavailable.set(
+      items.filter((item) => item.available && !item.available(editor)).map(({ id }) => id),
+    );
   }
 }

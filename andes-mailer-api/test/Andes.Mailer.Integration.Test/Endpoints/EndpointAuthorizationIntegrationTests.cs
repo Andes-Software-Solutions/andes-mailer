@@ -76,30 +76,38 @@ public sealed class EndpointAuthorizationIntegrationTests(SqlServerFixture fixtu
 
     #region Private methods
 
-    private static List<RouteEndpoint> GetRouteEndpoints(AndesMailerApiFactory factory) =>
-        [.. factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
+    private static List<RouteEndpoint> GetRouteEndpoints(AndesMailerApiFactory factory)
+    {
+        return [.. factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
+    }
 
-    private static List<RouteEndpoint> GetApiEndpoints(AndesMailerApiFactory factory) =>
-        [.. GetRouteEndpoints(factory).Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith(ApiPrefix, StringComparison.Ordinal) == true)];
+    private static List<RouteEndpoint> GetApiEndpoints(AndesMailerApiFactory factory)
+    {
+        return [.. GetRouteEndpoints(factory).Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith(ApiPrefix, StringComparison.Ordinal) == true)];
+    }
 
     // Values satisfy each route constraint, so the request reaches the endpoint; an unmatched route would also answer 401 through the fallback policy.
-    private static string BuildPath(RoutePattern pattern) =>
-        "/" + string.Join('/', pattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
+    private static string BuildPath(RoutePattern pattern)
+    {
+        return "/" + string.Join('/', pattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
         {
             RoutePatternLiteralPart literal => literal.Content,
             RoutePatternSeparatorPart separator => separator.Content,
             RoutePatternParameterPart parameter => ParameterValue(pattern, parameter),
             _ => throw new NotSupportedException($"Unexpected route part in {pattern.RawText}."),
         }))));
+    }
 
-    private static string ParameterValue(RoutePattern pattern, RoutePatternParameterPart parameter) =>
-        parameter.ParameterPolicies.Select(policy => policy.Content).SingleOrDefault() switch
+    private static string ParameterValue(RoutePattern pattern, RoutePatternParameterPart parameter)
+    {
+        return parameter.ParameterPolicies.Select(policy => policy.Content).SingleOrDefault() switch
         {
             "guid" => Guid.NewGuid().ToString(),
             "int" or "long" => "1",
             null => "value",
             var constraint => throw new NotSupportedException($"Add a value for the '{constraint}' constraint in {pattern.RawText}."),
         };
+    }
 
     #endregion
 }

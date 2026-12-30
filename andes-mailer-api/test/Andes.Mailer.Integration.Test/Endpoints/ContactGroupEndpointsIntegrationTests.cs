@@ -235,9 +235,15 @@ public sealed class ContactGroupEndpointsIntegrationTests(SqlServerFixture fixtu
 
     #region Private methods
 
-    private static string GroupsPath(Guid teamId) => $"/api/teams/{teamId}/contact-groups";
+    private static string GroupsPath(Guid teamId)
+    {
+        return $"/api/teams/{teamId}/contact-groups";
+    }
 
-    private static ContactGroupMemberActionDto[] Members(params string[] addresses) => [.. addresses.Select(a => new ContactGroupMemberActionDto(a))];
+    private static ContactGroupMemberActionDto[] Members(params string[] addresses)
+    {
+        return [.. addresses.Select(a => new ContactGroupMemberActionDto(a))];
+    }
 
     private static async Task<ContactGroupDto> CreateGroupAsync(HttpClient client, Guid teamId, string name)
     {
@@ -247,11 +253,14 @@ public sealed class ContactGroupEndpointsIntegrationTests(SqlServerFixture fixtu
         return (await response.Content.ReadFromJsonAsync<ContactGroupDto>(ApiJson.Options, TestContext.Current.CancellationToken))!;
     }
 
-    private AndesMailerApiFactory CreateFactory() => new(
+    private AndesMailerApiFactory CreateFactory()
+    {
+        return new(
         _fixture.ConnectionString,
         _azurite.ConnectionString,
         useTestAuthentication: true,
         configureTestServices: services => services.AddScoped(_ => _directory));
+    }
 
     #endregion
 }

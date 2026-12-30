@@ -78,20 +78,16 @@ public sealed class PermissionService(AndesMailerDbContext ctx) : IPermissionSer
         }
 
         // A deactivated team is out of reach even for a global role, so its emails cannot change while nobody can see the team.
-        if (!await _ctx.Teams.AsNoTracking().AnyAsync(t => t.Id == teamId, cancellationToken))
-        {
-            return TeamAccess.NotFound;
-        }
-
-        if (await HasPermissionAsync(userId, permission, cancellationToken))
-        {
-            return TeamAccess.Granted;
-        }
-
-        return granted is null ? TeamAccess.NotFound : TeamAccess.Forbidden;
+        return !await _ctx.Teams.AsNoTracking().AnyAsync(t => t.Id == teamId, cancellationToken)
+            ? TeamAccess.NotFound
+            : await HasPermissionAsync(userId, permission, cancellationToken)
+            ? TeamAccess.Granted
+            : granted is null ? TeamAccess.NotFound : TeamAccess.Forbidden;
     }
 
     /// <inheritdoc/>
-    public Task<bool> IsActiveUserAsync(Guid userId, CancellationToken cancellationToken) =>
-        _ctx.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken);
+    public Task<bool> IsActiveUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return _ctx.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken);
+    }
 }

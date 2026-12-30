@@ -185,9 +185,10 @@ public sealed partial class AttachmentLifecycle(
     /// <param name="attachments">The owner's attachment set.</param>
     /// <param name="attachmentId">The attachment's id.</param>
     /// <param name="blobName">The name of the blob that holds the document.</param>
+    /// <param name="modifiedById">The id of the user who removes the attachment.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>A task that completes when the attachment is removed.</returns>
-    public async Task RemoveAsync<TAttachment>(IQueryable<TAttachment> attachments, Guid attachmentId, string blobName, CancellationToken cancellationToken)
+    public async Task RemoveAsync<TAttachment>(IQueryable<TAttachment> attachments, Guid attachmentId, string blobName, Guid modifiedById, CancellationToken cancellationToken)
         where TAttachment : BaseModifiedEntity<Guid>, IStagedAttachment
     {
         ArgumentNullException.ThrowIfNull(attachments);
@@ -201,7 +202,9 @@ public sealed partial class AttachmentLifecycle(
         await attachments
             .Where(a => a.Id == attachmentId)
             .ExecuteUpdateAsync(
-                s => s.SetProperty(a => a.DateDeactivated, now).SetProperty(a => a.DateModified, now),
+                s => s.SetProperty(a => a.DateDeactivated, now)
+                    .SetProperty(a => a.DateModified, now)
+                    .SetProperty(a => a.ModifiedById, modifiedById),
                 cancellationToken);
 
         // An upload that finished between the two steps above wrote the document again; an upload still running is cleaned up by
@@ -250,16 +253,23 @@ public sealed partial class AttachmentLifecycle(
     }
 
     // One cap for both owners: a template within it always fits the email made from it.
-    private List<string> ValidateTotal(AttachmentOwners owner, long used, long length) =>
-        used + length > _options.MaxEmailBytes
+    private List<string> ValidateTotal(AttachmentOwners owner, long used, long length)
+    {
+        return used + length > _options.MaxEmailBytes
             ? [$"The {NounOf(owner)}'s attachments must total at most {ToMegabytes(_options.MaxEmailBytes)} MB; {ToMegabytes(used)} MB is already attached."]
             : [];
+    }
 
-    private static string NounOf(AttachmentOwners owner) => owner == AttachmentOwners.Template ? "template" : "email";
+    private static string NounOf(AttachmentOwners owner)
+    {
+        return owner == AttachmentOwners.Template ? "template" : "email";
+    }
 
     // Browsers on Windows have sent the full client path; only the last segment is the name.
-    private static string NormalizeFileName(string fileName) =>
-        Path.GetFileName(fileName.Replace('\\', '/')).Trim();
+    private static string NormalizeFileName(string fileName)
+    {
+        return Path.GetFileName(fileName.Replace('\\', '/')).Trim();
+    }
 
     private static void ThrowIfInvalid(List<string> errors)
     {
@@ -269,7 +279,10 @@ public sealed partial class AttachmentLifecycle(
         }
     }
 
-    private static string ToMegabytes(long bytes) => (bytes / (double)Megabyte).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static string ToMegabytes(long bytes)
+    {
+        return (bytes / (double)Megabyte).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     #endregion
 

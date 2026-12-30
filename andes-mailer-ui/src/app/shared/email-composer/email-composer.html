@@ -1,0 +1,117 @@
+@let tree = fields();
+@let email = content();
+<ng-content select="[composerTop]" />
+
+<div class="cf-row">
+  <span class="cf-label">From</span>
+  <div class="cf-field text-truncate">
+    {{ fromName() }}
+    @if (fromAddress()) {
+      <span class="text-body-secondary">&lt;{{ fromAddress() }}&gt;</span>
+    }
+  </div>
+</div>
+
+@if (viewOnly()) {
+  <div class="cf-row">
+    <span class="cf-label">To</span>
+    <div class="cf-field text-break">{{ email.to.join(', ') || 'None' }}</div>
+  </div>
+  @if (email.cc.length > 0) {
+    <div class="cf-row">
+      <span class="cf-label">Cc</span>
+      <div class="cf-field text-break">{{ email.cc.join(', ') }}</div>
+    </div>
+  }
+  @if (email.bcc.length > 0) {
+    <div class="cf-row">
+      <span class="cf-label">Bcc</span>
+      <div class="cf-field text-break">{{ email.bcc.join(', ') }}</div>
+    </div>
+  }
+  <div class="cf-row">
+    <span class="cf-label">Subject</span>
+    <div class="cf-field fw-semibold text-break">{{ email.subject || 'No subject' }}</div>
+  </div>
+  <app-rich-text-editor label="Message" toolbar="none" [readonly]="true" [value]="email.bodyHtml" />
+} @else {
+  <div class="cf-row">
+    <label class="cf-label" for="composer-to">To</label>
+    <app-recipient-field
+      class="cf-field"
+      label="To"
+      inputId="composer-to"
+      [placeholder]="toPlaceholder()"
+      [others]="email.cc.concat(email.bcc)"
+      [suggest]="suggest()"
+      [expandGroup]="expandGroup()"
+      [formField]="tree.to"
+    />
+    @if (!ccOpen()) {
+      <button type="button" class="btn btn-ghost btn-sm" (click)="openLine('Cc')">Cc</button>
+    }
+    @if (!bccOpen()) {
+      <button type="button" class="btn btn-ghost btn-sm" (click)="openLine('Bcc')">Bcc</button>
+    }
+  </div>
+  @if (ccOpen()) {
+    <div class="cf-row">
+      <label class="cf-label" for="composer-cc">Cc</label>
+      <app-recipient-field
+        class="cf-field"
+        label="Cc"
+        inputId="composer-cc"
+        [others]="email.to.concat(email.bcc)"
+        [suggest]="suggest()"
+        [expandGroup]="expandGroup()"
+        [formField]="tree.cc"
+      />
+    </div>
+  }
+  @if (bccOpen()) {
+    <div class="cf-row">
+      <label class="cf-label" for="composer-bcc">Bcc</label>
+      <app-recipient-field
+        class="cf-field"
+        label="Bcc"
+        inputId="composer-bcc"
+        [others]="email.to.concat(email.cc)"
+        [suggest]="suggest()"
+        [expandGroup]="expandGroup()"
+        [formField]="tree.bcc"
+      />
+    </div>
+  }
+  <div class="cf-row">
+    <label class="cf-label" for="composer-subject">Subject</label>
+    <div class="cf-field">
+      <input
+        id="composer-subject"
+        class="cf-input fw-semibold"
+        placeholder="Subject"
+        aria-describedby="composer-subject-error"
+        [attr.aria-invalid]="tree.subject().invalid() || null"
+        [formField]="tree.subject"
+      />
+      @if (tree.subject().errors()[0]; as issue) {
+        <div id="composer-subject-error" class="invalid-feedback d-block" role="alert">
+          {{ issue.message }}
+        </div>
+      }
+    </div>
+  </div>
+  <app-rich-text-editor
+    label="Message"
+    toolbar="full"
+    describedBy="composer-body-error"
+    [placeholder]="bodyPlaceholder()"
+    [formField]="tree.bodyHtml"
+  />
+  @if (tree.bodyHtml().touched() && tree.bodyHtml().errors()[0]; as issue) {
+    <div id="composer-body-error" class="invalid-feedback d-block px-3 pb-2" role="alert">
+      {{ issue.message }}
+    </div>
+  }
+}
+
+<ng-content />

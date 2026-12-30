@@ -25,14 +25,18 @@ public sealed class AttachmentUploadChannel(IOptions<AttachmentUploadOptions> op
     /// <param name="job">The attachment and what it belongs to.</param>
     /// <param name="cancellationToken">A token that stops waiting for room in the channel.</param>
     /// <returns>A task that completes when the attachment is queued.</returns>
-    public ValueTask EnqueueAsync(StagedAttachmentJob job, CancellationToken cancellationToken) =>
-        _channel.Writer.WriteAsync(job, cancellationToken);
+    public ValueTask EnqueueAsync(StagedAttachmentJob job, CancellationToken cancellationToken)
+    {
+        return _channel.Writer.WriteAsync(job, cancellationToken);
+    }
 
     /// <summary>
     /// Reads queued attachments as they arrive.
     /// </summary>
     /// <param name="cancellationToken">A token that ends the read.</param>
     /// <returns>The attachments, each delivered to exactly one reader.</returns>
-    public IAsyncEnumerable<StagedAttachmentJob> ReadAllAsync(CancellationToken cancellationToken) =>
-        _channel.Reader.ReadAllAsync(cancellationToken);
+    public IAsyncEnumerable<StagedAttachmentJob> ReadAllAsync(CancellationToken cancellationToken)
+    {
+        return _channel.Reader.ReadAllAsync(cancellationToken);
+    }
 }

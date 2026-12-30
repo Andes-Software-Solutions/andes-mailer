@@ -50,6 +50,7 @@ module.exports = defineConfig([
         tsconfigRootDir: __dirname,
       },
     },
+    rules: { '@typescript-eslint/no-deprecated': 'error' },
   },
   ...layerBans(__dirname),
 ]);

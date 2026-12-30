@@ -1,6 +1,6 @@
 # Email templates
 
-Teams send the same kind of message again and again: a weekly status note to the same distribution list, an announcement with the same attached form. Retyping the subject, body, recipients, and documents each time wastes effort and invites mistakes. A template stores that starting point once, and any member of the team starts a draft from it in one call. This page covers the data model, the `/api/teams/{teamId}/templates` endpoints, how an email is made from a template, how a template is duplicated, and the migration that adds them. For the drafts a template produces, see [Emails and attachments](emails-and-attachments.md). For teams, see [Teams](teams.md). For who may do what, see [Users and permissions](users-and-permissions.md). For how tokens are issued and validated, see [Authentication](authentication.md).
+Teams send the same kind of message again and again: a weekly status note to the same distribution list, an announcement with the same attached form. Retyping the subject, body, recipients, and documents each time wastes effort and invites mistakes. A template stores that starting point once, and any member of the team starts a draft from it in one call. This page covers the Templates pages in the UI, the data model, the `/api/teams/{teamId}/templates` endpoints, how an email is made from a template, how a template is duplicated, and the migrations involved. For the drafts a template produces, see [Emails and attachments](emails-and-attachments.md). For teams, see [Teams](teams.md). For who may do what, see [Users and permissions](users-and-permissions.md). For how tokens are issued and validated, see [Authentication](authentication.md).
 
 ## How it fits together
 
@@ -12,16 +12,68 @@ Teams send the same kind of message again and again: a weekly status note to the
 
 ### Out of scope for now
 
-These are not built, and the API makes no provision for them:
+These are not built:
 
-- The UI: there are no template screens yet. This change is API only.
+- Compose, and with it a **Use template** action. The UI manages templates but cannot start a draft from one; only the [API](#start-an-email-from-a-template) can.
+- In the UI: autosave, undoing a delete, and downloading a template's attachments.
+- `Idempotency-Key` on template writes; see [Idempotency](idempotency.md).
 - Reactivating a deactivated template.
 - Templates shared across teams, and placeholders or merge fields in the body.
 - Changing an email's template after the fact. `templateId` records where a draft came from and nothing more.
 
+## The UI
+
+Members need to find the message they want to reuse, and administrators need to keep it current, without calling the API by hand. The pages live in `andes-mailer-ui/src/app/features/templates/`. They always show the active team, and switching team returns you to the list.
+
+| Route | Needs | Page |
+| --- | --- | --- |
+| `/templates` | `ComposeTeamEmails` | The list |
+| `/templates/new` | `ManageTeamTemplates` | The editor, for a new template |
+| `/templates/:id` | `ComposeTeamEmails` | The same editor: editable with `ManageTeamTemplates`, read-only without it |
+
+### Find a template
+
+The list shows 25 templates per page. **Search templates** matches the name or subject, and **Sort** offers **Last edited** (the UI's default) or **Name A–Z**. Each row has the name and subject, the first two recipients followed by `+N` for the rest, the number of files, and when the template was last edited and by whom. On tablets the file count moves to a row you expand; on phones each template is a card without the file count or editor. A template you just created or duplicated is marked **New**.
+
+### Who can do what
+
+| In the UI | `TeamMember` | `TeamAdministrator`, global `Administrator` |
+| --- | --- | --- |
+| Search the list and open a template | Yes, read-only | Yes |
+| Create, edit, preview, and delete | No | Yes (`ManageTeamTemplates`) |
+| Duplicate | No | Yes (`ManageTeamTemplates` and `DuplicateTeamEmails`) |
+| Attach and remove files | No | Yes (`ManageTeamTemplates` and `CanAttachDocuments`) |
+
+A read-only page shows the recipients, subject, message, details, and the names and sizes of the files. Duplicating from the editor copies the template **as last saved**, so unsaved edits are not in the copy. Deleting asks for confirmation first.
+
+### Create a template
+
+The API attaches files only to a saved template. On the new-template page, the files you pick therefore wait, marked "Uploads when you save". **Save template** creates the template and then uploads the files one at a time. The page requires a name and a message (the API also accepts an empty body), and it turns away a file of the wrong type, an empty one, or one over the [25 MB limits](#validation) as soon as you pick it.
+
+| After you save | What happens |
+| --- | --- |
+| Every file uploads | You return to the list, with the template marked **New**. |
+| A file fails | The template is **still saved**. Its page opens with a warning that names each failed file and why, so you can add them again. |
+| You left the page while files were uploading, and one fails | A toast names the failed files and, while you are still in that team, offers **Open**. |
+
+### Edit and save
+
+Nothing autosaves. **Save template** sends a `PUT` with the [`version`](#create-and-update-a-template) you loaded. Files are separate from that save: on an existing template they upload as soon as you pick them and are removed as soon as you remove them, and the page polls until each is `Uploaded` or `Failed`. Leaving with unsaved changes, or switching team, asks before discarding them.
+
+A 409 can mean two things, so the page reads the template again to tell them apart:
+
+- **The `version` changed:** someone else saved first. The page says so and offers **Reload template**, which asks before it discards your edits.
+- **The `version` is the same:** the name is taken. The error shows under **Name** and your edits stay.
+
+A 409 on a new template is always the name.
+
+### Recipients and email groups
+
+The To, Cc, and Bcc fields suggest the team's [email groups](contact-groups.md), matched by name, ahead of directory people. Picking a group **copies its addresses** into that field, skipping any already on the template, up to 500 recipients in all. Later changes to the group never reach the template. **Save template** waits until the addresses have arrived.
+
 ## Data model
 
-Three tables live in the `Core` schema and arrive in the migration `Andes.Mailer.Repository/Sql/Migrations/*_AddEmailTemplates.cs`. The migration also adds a nullable `TemplateId` to `[Core].[Email]`.
+Three tables live in the `Core` schema and arrive in the migration `Andes.Mailer.Repository/Sql/Migrations/*_AddEmailTemplates.cs`. The migration also adds a nullable `TemplateId` to `[Core].[Email]`. A later migration, [`AddModifiedBy`](#upgrading-the-requiredatemodified-addsystemuser-and-addmodifiedby-migrations), adds `ModifiedById` to `[Core].[EmailTemplate]` and `[Core].[EmailTemplateAttachment]`.
 
 | Table | Holds |
 | --- | --- |
@@ -38,6 +90,7 @@ The lookup tables for recipient types and attachment statuses are the ones email
 | `Id` | A GUID the API generates. |
 | `TeamId` | The team the template belongs to, a foreign key to `[Core].[Team]`. Every query for templates filters on it. |
 | `AuthorId` | The Entra object id of the user who created the template, a foreign key to `[Core].[User]`. It grants no special rights. |
+| `ModifiedById` | The Entra object id of the user who [last changed the row](users-and-permissions.md#who-last-changed-a-row), a required foreign key to `[Core].[User]`. It is the creator until someone else changes the template. Adding or removing an attachment does not change it, or `DateModified`. |
 | `Name` | Up to 128 characters, trimmed. Unique among the team's **active** templates only (a filtered unique index on `TeamId` and `Name` where `DateDeactivated IS NULL`), so a deactivated template frees its name. |
 | `Subject` | Up to 255 characters, trimmed. May be empty. The same limit as an email's. |
 | `BodyHtml` | The sanitized HTML body, `nvarchar(max)`. The request may carry up to 1,000,000 characters, the same limit and the same [sanitizer](emails-and-attachments.md#body-sanitization) as an email's. |
@@ -98,14 +151,21 @@ All routes need a token with the `access_as_user` scope, like every other endpoi
 
 | Method and route | Permission (besides `ComposeTeamEmails`) | Success | Other statuses |
 | --- | --- | --- | --- |
-| `GET /api/teams/{teamId}/templates` | None | 200 with one page of the team's templates, ordered by name | 400 for a bad `page` or `pageSize`; 403; 404 |
+| `GET /api/teams/{teamId}/templates` | None | 200 with one page of the team's templates | 400 for a bad `search`, `sort`, `page`, or `pageSize`; 403; 404 |
 | `GET /api/teams/{teamId}/templates/{id}` | None | 200 with the template, its recipients, and its attachments | 403; 404 |
 | `POST /api/teams/{teamId}/templates` | `ManageTeamTemplates` | 201 with the template and a `Location` of `/api/teams/{teamId}/templates/{id}` | 400; 403; 404; 409 if an active template of the team has the name |
 | `PUT /api/teams/{teamId}/templates/{id}` | `ManageTeamTemplates` | 200 with the updated template | 400; 403; 404; 409 if the `version` is stale or another active template has the name |
 | `POST /api/teams/{teamId}/templates/{id}/duplicate` | `ManageTeamTemplates` and `DuplicateTeamEmails` | 201 with the new template and a `Location` of `/api/teams/{teamId}/templates/{id}` | 400 for a missing body or a blank or too-long name; 403; 404; 409 if the name is taken or an attachment is still uploading |
 | `DELETE /api/teams/{teamId}/templates/{id}` | `ManageTeamTemplates` | 204 | 403; 404; 409 if another request changed the template at the same moment |
 
-Listing takes the same `page` (default 1) and `pageSize` (default 25, at most 100) as [`GET /api/users`](users-and-permissions.md#list-users) and returns the same wrapper. Ties in name are broken by id.
+Listing takes the same `page` (default 1) and `pageSize` (default 25, at most 100) as [`GET /api/users`](users-and-permissions.md#list-users) and returns the same wrapper. It also takes:
+
+| Parameter | Meaning |
+| --- | --- |
+| `search` | Optional, at most 100 characters. Keeps the templates whose name or subject contains the text, ignoring case. |
+| `sort` | `Name` (the default, A to Z) or `LastEdited` (newest `dateModified` first). |
+
+Ties are broken by id.
 
 ### The template object
 
@@ -113,6 +173,7 @@ Listing takes the same `page` (default 1) and `pageSize` (default 25, at most 10
 {
   "id": "0199fb42-6e0a-7a3d-8f12-4b5c6d7e8f90",
   "authorId": "4ee09cb0-d7e7-4be4-b82f-2674695eb9df",
+  "authorName": "Ana Torres",
   "name": "Weekly status",
   "subject": "Weekly status",
   "bodyHtml": "<p>Hello <strong>team</strong>,</p>",
@@ -122,14 +183,17 @@ Listing takes the same `page` (default 1) and `pageSize` (default 25, at most 10
   ],
   "attachments": [],
   "dateCreated": "2026-11-16T15:20:44+00:00",
-  "dateModified": null,
+  "dateModified": "2026-11-16T15:20:44+00:00",
+  "lastEditedByName": "Ana Torres",
   "version": "AAAAAAAAB9E="
 }
 ```
 
 `recipients` are ordered by header (To, Cc, Bcc), then by position. `attachments` use the same [attachment object](emails-and-attachments.md#the-attachment-object) as an email's, oldest first. `version` is the base64 row version; send it back unchanged when you update the template.
 
-The list returns a summary of each template instead: `id`, `name`, `subject`, `recipientCount`, `attachmentCount`, `dateCreated`, and `dateModified`. `attachmentCount` includes attachments still uploading and ones that failed.
+`lastEditedByName` is the person who last updated the template, or its author if nobody has. A template that existed before the [`AddModifiedBy` migration](#upgrading-the-requiredatemodified-addsystemuser-and-addmodifiedby-migrations) shows `System` until someone saves it again. Neither `lastEditedByName` nor `dateModified` is ever null; `dateModified` equals `dateCreated` until the first change. Both names are kept after the user is deactivated.
+
+The list returns a summary of each template instead: `id`, `name`, `subject`, `recipientCount`, `recipientPreview`, `attachmentCount`, `dateCreated`, `dateModified`, and `lastEditedByName`. `recipientPreview` holds the first two addresses (To, then Cc, then Bcc). `attachmentCount` includes attachments still uploading and ones that failed.
 
 ### Create and update a template
 
@@ -311,7 +375,7 @@ From `andes-mailer-api/`, apply the migration:
 dotnet ef database update --project Andes.Mailer.Repository --startup-project Andes.Mailer.Api
 ```
 
-Then, as a team administrator or the seeded `Administrator`, create a template with `POST /api/teams/{teamId}/templates`, upload a document to it, poll until it is `Uploaded`, and call `POST /api/teams/{teamId}/emails/from-template`.
+Then, as a team administrator or the seeded `Administrator`, create a template on the **Templates** page or with `POST /api/teams/{teamId}/templates`, upload a document to it, poll until it is `Uploaded`, and call `POST /api/teams/{teamId}/emails/from-template`.
 
 ## Upgrading: the `AddEmailTemplates` migration
 
@@ -326,6 +390,10 @@ Apply it with the command above. No data needs moving. The new permission takes 
 ## Upgrading: the `AddAttachmentContentHash` migration
 
 The migration only adds. It puts the nullable column `ContentHash binary(32)` on `[Core].[EmailTemplateAttachment]` and on `[Core].[EmailAttachment]` and deletes no data. It does not backfill, so documents attached before it are not compared with new uploads; remove and upload one again if it must be protected. `Down` drops both columns. Apply it with the command above.
+
+## Upgrading: the `RequireDateModified`, `AddSystemUser`, and `AddModifiedBy` migrations
+
+These migrations cover every table that records changes, so read [their upgrade notes](users-and-permissions.md#upgrading-the-requiredatemodified-addsystemuser-and-addmodifiedby-migrations) before you apply them. For templates, every one that existed before it shows **System** as its last editor until someone saves it again.
 
 ## Examples
 
@@ -343,7 +411,7 @@ The migration only adds. It puts the nullable column `ContentHash binary(32)` on
 | 404 on a template route | The team or template does not exist, is deactivated, or you are not in the team. | Treat it as "no such template". |
 | 403 on a template write | You are in the team, but your role lacks `ManageTeamTemplates` (or `CanAttachDocuments`). | Hide the edit actions for a `TeamMember`. |
 | 409 on a template attachment `POST` | The template already holds the same document; the message names the file. | Show the message; the document is already there, so there is nothing to retry. |
-| 409 on `POST` or `PUT` | The name is taken, or the `version` is stale. | Read the template again; if the message names the name, ask for another. |
+| 409 on `POST` or `PUT` | The name is taken, or the `version` is stale. | Read the template again; if its `version` changed, offer to reload, otherwise ask for another name. |
 | 409 on `from-template` | A template attachment is still uploading. | Say so, and offer to retry shortly. |
 | 409 on `duplicate` | The name you gave is taken, or an attachment is still uploading. | Read the message; ask for another name, or retry shortly. |
 | 403 on `duplicate` | You are in the team, but your role lacks `ManageTeamTemplates`. | Hide the duplicate action for a `TeamMember`. |
@@ -351,7 +419,8 @@ The migration only adds. It puts the nullable column `ContentHash binary(32)` on
 
 ## Known limitations
 
-- **No UI.** The UI has no template screens yet.
+- **The UI cannot start a draft from a template.** Compose is not built.
+- **A lost response is not safe to repeat.** Template writes take no `Idempotency-Key`, so saving again after a create that did reach the API reports the name as taken.
 - **No template reactivation.** Deactivating a template is one-way through the API. Its rows remain, so a developer can clear `DateDeactivated` in SQL, but nothing in the API does it.
 - **Deactivating a template leaves its documents in storage.** Remove its attachments first if the files must go.
 - **A leftover copy can stay in storage.** If an email made from a template, or a duplicated template, fails and the cleanup of its copies also fails, or the API cannot tell whether the save landed, the copies stay in the `attachments` container.

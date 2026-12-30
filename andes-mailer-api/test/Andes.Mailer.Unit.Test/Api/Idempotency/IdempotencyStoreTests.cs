@@ -20,8 +20,10 @@ public sealed class IdempotencyStoreTests
         _store = new IdempotencyStore(_time, Microsoft.Extensions.Options.Options.Create(new IdempotencyOptions { Expiration = _expiration }));
 
     [Fact]
-    public void Begin_NewKey_Starts() =>
+    public void Begin_NewKey_Starts()
+    {
         Assert.Equal(IdempotencyOutcomes.Started, _store.Begin(Key, Fingerprint).Outcome);
+    }
 
     [Fact]
     public void Begin_SameKeyWhileRunning_IsInProgress()

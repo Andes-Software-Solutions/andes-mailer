@@ -5,6 +5,7 @@ using Andes.Mailer.Entity.Teams;
 using Andes.Mailer.Entity.Users;
 using Andes.Mailer.Repository.Sql.DbContexts;
 using Andes.Mailer.Repository.Sql.Interceptors;
+using Andes.Mailer.Repository.Sql.Models;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,7 @@ public sealed class MailerDbFixture : IDisposable
 
         _options = builder
             .ReplaceService<IModelCustomizer, SqliteModelCustomizer>()
-            .AddInterceptors(new DeactivationInterceptor(Time), new AuditTimestampInterceptor(Time))
+            .AddInterceptors(new DeactivationInterceptor(Time), new AuditStampInterceptor(Time, Actor))
             .Options;
 
         using var ctx = CreateContext();
@@ -50,11 +51,19 @@ public sealed class MailerDbFixture : IDisposable
 
     public FakeTimeProvider Time { get; } = new();
 
-    public AndesMailerDbContext CreateContext() => new(_options);
+    // Shared by every context, so a test sets it to whoever makes the next change.
+    public AuditActor Actor { get; } = new();
+
+    public AndesMailerDbContext CreateContext()
+    {
+        return new(_options);
+    }
 
     // For tests that need to act at a precise point of a save, such as a race or a failure after the commit.
-    public AndesMailerDbContext CreateContext(params IInterceptor[] interceptors) =>
-        new(new DbContextOptionsBuilder<AndesMailerDbContext>(_options).AddInterceptors(interceptors).Options);
+    public AndesMailerDbContext CreateContext(params IInterceptor[] interceptors)
+    {
+        return new(new DbContextOptionsBuilder<AndesMailerDbContext>(_options).AddInterceptors(interceptors).Options);
+    }
 
     public async Task<User> AddUserAsync(string email, string firstName = "Ada", string lastName = "Lovelace", Roles? role = null)
     {

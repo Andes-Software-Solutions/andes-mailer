@@ -24,12 +24,14 @@ internal static class EmailAddressRules
 
     // FluentValidation's EmailAddress() only checks for an inner '@'; MailAddress also refuses whitespace, control characters, and display names,
     // which would otherwise reach the directory filter and, later, the message headers.
-    public static IRuleBuilderOptions<T, string> PlainAddress<T>(this IRuleBuilderInitial<T, string> rule, int maxLength) =>
-        rule.Cascade(CascadeMode.Stop)
+    public static IRuleBuilderOptions<T, string> PlainAddress<T>(this IRuleBuilderInitial<T, string> rule, int maxLength)
+    {
+        return rule.Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MaximumLength(maxLength)
             .Must(IsPlainAddress)
             .WithMessage("'{PropertyName}' must be a single email address with no name or spaces.");
+    }
 
     #endregion
 }

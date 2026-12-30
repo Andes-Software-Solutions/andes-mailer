@@ -26,5 +26,8 @@ public sealed class AzuriteFixture : IAsyncLifetime
         ConnectionString = _container.GetConnectionString();
     }
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _container.DisposeAsync();
+    }
 }

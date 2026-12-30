@@ -23,11 +23,12 @@ public sealed class DeactivationInterceptorTests
     }
 
     [Fact]
-    public async Task SaveChangesAsync_RemovedEntity_StampsDateModified()
+    public async Task SaveChangesAsync_RemovedEntity_StampsWhoRemovedItAndWhen()
     {
         using var fixture = new SampleDbFixture();
         var id = await SeedAsync(fixture);
         fixture.Time.Advance(TimeSpan.FromMinutes(5));
+        fixture.Actor.UserId = await fixture.AddUserAsync();
 
         await RemoveAsync(fixture, id);
 
@@ -36,6 +37,7 @@ public sealed class DeactivationInterceptorTests
             .IgnoreQueryFilters(["Deactivation"])
             .SingleAsync(s => s.Id == id, TestContext.Current.CancellationToken);
         Assert.Equal(fixture.Time.GetUtcNow(), row.DateModified);
+        Assert.Equal(fixture.Actor.UserId, row.ModifiedById);
     }
 
     [Fact]

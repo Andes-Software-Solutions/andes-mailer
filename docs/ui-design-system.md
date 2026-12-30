@@ -101,7 +101,7 @@ Use stock Bootstrap classes first. These are the mockup's additions, all in `src
 | `modal-ic` (`-danger`, `-warn`, `-ok`, `-info`) | The icon tile that leads a confirmation dialog, tinted by what the action does |
 | `am-toast` | A toast; `ToastStack` renders them |
 | `sk` | A loading skeleton that shimmers, or holds still under `prefers-reduced-motion` |
-| `rte-doc` | The document area of the rich-text editor; TipTap renders it outside Angular's component styles |
+| `rte-doc`, `rte-message` | The document area of the rich-text editor, which TipTap renders outside Angular's component styles; `rte-message` adds the height and spacing of a whole message |
 | `unsaved-bar` | A bar that floats over the bottom of a form while it has unsaved changes |
 
 The same file restyles a few Bootstrap parts everywhere: one focus ring for every control, alerts that lead with an icon, `dropdown-item` and `dropdown-header`, and a lighter `btn-danger` fill in dark mode, where the standard red fails contrast.
@@ -114,13 +114,48 @@ Shared, reusable pieces in `src/app/shared/` follow the design too:
 | `EmptyState` | An icon in an accent disc, a title, and text |
 | `AppLogo`, `Ridgeline` | The brand mark and the ridgeline |
 | `ModalDialog`, `ConfirmDialog` (`shared/dialog/`) | A modal on the native `<dialog>` and a ready-made confirmation. They deliberately do not use Bootstrap's `Modal`: the browser traps focus, makes the page inert, and closes on Escape, so no script or instance has to be disposed. They keep the `.modal-*` markup and styles, but Bootstrap sets its `--bs-modal-*` variables only on `.modal`, so `.am-dialog` sets them itself. A tall `.modal-body` scrolls between a fixed header and footer. Chromium lets a page refuse only one Escape per user activation, so a dialog that the browser forces closed reopens at once. Unless it is locked or busy, it then emits `dismissed`, and a parent that refuses, to keep unsaved edits for example, keeps it on screen. |
-| `EmailAutocomplete` (`shared/email-autocomplete/`) | An ARIA combobox, built as a Signal Forms custom control (`[formField]`), that suggests directory mailboxes while someone types: it waits 300 ms after the last keystroke, starts at 2 characters, and still accepts a typed address. It offers suggestions only for the current text, showing a loading state until they arrive. The caller supplies the `suggest` function, can listen to `picked` for the chosen suggestion, and can call `replaceText()` after taking what was typed. |
-| `RichTextEditor` (`shared/rich-text/`) | A TipTap editor for HTML, such as a team signature |
+| `EmailAutocomplete` (`shared/email-autocomplete/`) | An ARIA combobox, built as a Signal Forms custom control (`[formField]`), that suggests directory mailboxes while someone types: it waits 300 ms after the last keystroke, starts at 2 characters, and still accepts a typed address. It offers suggestions only for the current text, showing a loading state until they arrive. The caller supplies the `suggest` function, can listen to `picked` for the chosen suggestion, and can call `replaceText()` after taking what was typed. A suggestion with a `group` shows as an email group, and `plain` drops the input's frame. |
+| `RichTextEditor` (`shared/rich-text/`) | A TipTap editor and viewer for HTML that ends up in an email; see [Rich text](#rich-text) |
+| `EmailComposer` and its companions (`shared/email-composer/`) | The editing surface of an email; see [The email composer](#the-email-composer) |
+| `parseAddresses()` (`shared/email-addresses/`) | Reads typed or pasted address lists, skipping duplicates and reporting bad entries |
 | `TeamAvatar` (`shared/team-avatar/`) | A team's initials on its avatar colour |
 | `mediaQuery()` (`shared/layout/media-query.ts`) | A signal that follows a media query, with `PHONE_QUERY` and `TABLET_DOWN_QUERY` for the breakpoints where tables become cards |
 | `unsavedChangesGuard`, `UnsavedChanges` (`shared/forms/`) | A `canDeactivate` guard that asks before leaving a form with unsaved changes, and a service for changes that replace a page's data without navigating, such as switching team. A page registers with `UnsavedChanges.track(this, destroyRef)`. |
 
 Feedback toasts are not in `shared/`: `ToastStore` and `ToastStack` live in `core/feedback/`, because any feature raises one and the shell renders them.
+
+### Rich text
+
+`RichTextEditor` takes a required `label` and a `toolbar`, which also decides what the document can hold. The value is read once, when the editor is created.
+
+| `toolbar` | Use it for | Offers |
+| --- | --- | --- |
+| `basic` (default) | A few lines, such as a signature | Bold, italic, and links, in a framed box |
+| `full` | A whole message | Undo and redo, headings 1 to 3, bold, italic, underline, strikethrough, lists and indent, alignment, links, a horizontal line, and clear formatting |
+| `none` | Showing stored HTML | No buttons; keeps everything `full` can hold |
+
+To **show** a stored message, use `toolbar="none"` with `[readonly]="true"`, not `[innerHTML]`. Angular's sanitizer removes `style` attributes there, so text alignment would be lost.
+
+```html
+<app-rich-text-editor label="Message" toolbar="none" [readonly]="true" [value]="bodyHtml" />
+```
+
+### The email composer
+
+A template and an email differ only around the message, so `shared/email-composer/` holds what they share. It is presentational, with no store and no HTTP calls, so that the Compose page can reuse it when it is built. Today only the [template editor](email-templates.md#the-ui) uses it.
+
+| Piece | What the page gives it |
+| --- | --- |
+| `EmailComposer` | `fields` (a Signal Forms field of `EmailContent`: `to`, `cc`, `bcc`, `subject`, `bodyHtml`), `fromName`, `fromAddress`, `suggest`, and `expandGroup`. `viewOnly` shows the content instead of editing it. |
+| `AttachmentList` | `items` and `editable`. It checks picked files and emits `added` and `removed`; the page uploads and removes them. |
+| `EmailPreviewDialog` | `content` and `fromName`; emits `dismissed`. |
+
+The page owns the rest:
+
+- **The form.** `apply(path.content, emailContentSchema)` adds the subject and body limits. Rules of your own, such as a required body, go beside it. `toEmailContent()`, `toRecipients()`, and `sameContent()` in `email-content.ts` convert to and from the API and detect changes.
+- **Lookups.** Wire `suggest` and `expandGroup` to `RecipientSuggestions` (`core/api/recipient-suggestions.ts`), with the team's id.
+- **Saving.** Call `commitRecipients()` first and stop if it returns `false`: an address is typed but invalid, or a group is still loading. Include `unfinished()` in your unsaved-changes check. While saving, make the form read-only rather than setting `viewOnly`.
+- **Layout.** Content marked `composerTop` goes above **From**; other projected content, such as the attachment list, goes below the message.
 
 ### Bootstrap JavaScript
 

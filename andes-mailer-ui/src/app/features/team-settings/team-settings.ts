@@ -95,17 +95,19 @@ export class TeamSettings implements HasUnsavedChanges {
     required(path.serviceAccountEmail, { message: 'Enter the mailbox the team sends from.' });
     email(path.serviceAccountEmail, { message: 'Enter a valid email address.' });
     maxLength(path.serviceAccountEmail, EMAIL_MAX);
-    disabled(path.serviceAccountEmail, () => !this.store.canEditMailbox() || !this.store.canEdit());
+    disabled(path.serviceAccountEmail, {
+      when: () => !this.store.canEditMailbox() || !this.store.canEdit(),
+    });
     maxLength(path.defaultSignature, SIGNATURE_MAX, { message: 'The signature is too long.' });
     required(path.confirmRecipientsAbove, { message: 'Enter a number of recipients.' });
     min(path.confirmRecipientsAbove, RECIPIENTS_MIN, {
       message: `Use at least ${RECIPIENTS_MIN}.`,
     });
     max(path.confirmRecipientsAbove, RECIPIENTS_MAX, { message: `Use at most ${RECIPIENTS_MAX}.` });
-    disabled(path, () => !this.store.canEdit());
+    disabled(path, { when: () => !this.store.canEdit() });
     // The saved response replaces the form, so an edit made meanwhile would be lost. Read-only rather
     // than disabled, so the field someone pressed Enter in keeps focus.
-    readonly(path, () => this.store.saving());
+    readonly(path, { when: () => this.store.saving() });
   });
 
   protected readonly dirty = computed(

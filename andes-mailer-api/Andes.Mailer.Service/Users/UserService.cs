@@ -131,12 +131,9 @@ public sealed class UserService(AndesMailerDbContext ctx, IDirectoryUserService 
 
         var account = await FindAccountAsync(email, cancellationToken);
         var user = await FindIncludingDeactivatedAsync(account.Id, cancellationToken);
-        if (user is { DateDeactivated: null })
-        {
-            throw new ConflictException("This directory account is already a user under another email.");
-        }
-
-        return UserMapper.MapToUserDto(await AddOrReactivateAsync(user, account, cancellationToken));
+        return user is { DateDeactivated: null }
+            ? throw new ConflictException("This directory account is already a user under another email.")
+            : UserMapper.MapToUserDto(await AddOrReactivateAsync(user, account, cancellationToken));
     }
 
     /// <inheritdoc/>
@@ -164,12 +161,9 @@ public sealed class UserService(AndesMailerDbContext ctx, IDirectoryUserService 
         }
 
         // Deactivating a user is an administrator's decision, so only CreateAsync, behind CreateUser, may undo it.
-        if (user is not null)
-        {
-            throw new ConflictException("This user was deactivated. An administrator must add them again before they can join a team.");
-        }
-
-        return (await AddOrReactivateAsync(null, account, cancellationToken)).Id;
+        return user is not null
+            ? throw new ConflictException("This user was deactivated. An administrator must add them again before they can join a team.")
+            : (await AddOrReactivateAsync(null, account, cancellationToken)).Id;
     }
 
     /// <inheritdoc/>
@@ -237,11 +231,16 @@ public sealed class UserService(AndesMailerDbContext ctx, IDirectoryUserService 
 
     #region Private methods
 
-    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+    private static string NormalizeEmail(string email)
+    {
+        return email.Trim().ToLowerInvariant();
+    }
 
-    private async Task<DirectoryUser> FindAccountAsync(string email, CancellationToken cancellationToken) =>
-        await _directory.FindByEmailAsync(email, cancellationToken)
+    private async Task<DirectoryUser> FindAccountAsync(string email, CancellationToken cancellationToken)
+    {
+        return await _directory.FindByEmailAsync(email, cancellationToken)
             ?? throw new NotFoundException("No directory account has this email.");
+    }
 
     // The key is the Entra object id, so a deactivated user comes back as the same row rather than a second one.
     private async Task<User> AddOrReactivateAsync(User? user, DirectoryUser account, CancellationToken cancellationToken)
@@ -284,16 +283,20 @@ public sealed class UserService(AndesMailerDbContext ctx, IDirectoryUserService 
         return user;
     }
 
-    private Task<User?> FindIncludingDeactivatedAsync(Guid id, CancellationToken cancellationToken) =>
-        _ctx.Users
+    private Task<User?> FindIncludingDeactivatedAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return _ctx.Users
             .IgnoreQueryFilters(["Deactivation"])
             .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+    }
 
     // A fresh query, not the tracker, which still holds the entity whose save just failed.
-    private Task<bool> IsTakenAsync(DirectoryUser account, CancellationToken cancellationToken) =>
-        _ctx.Users
+    private Task<bool> IsTakenAsync(DirectoryUser account, CancellationToken cancellationToken)
+    {
+        return _ctx.Users
             .AsNoTracking()
             .AnyAsync(u => u.Email == account.Email || u.Id == account.Id, cancellationToken);
+    }
 
     private async Task SaveAsync(CancellationToken cancellationToken)
     {

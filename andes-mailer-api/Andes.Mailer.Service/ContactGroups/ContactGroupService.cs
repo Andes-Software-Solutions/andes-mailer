@@ -3,7 +3,6 @@ using Andes.Mailer.Dto.Actions.ContactGroups;
 using Andes.Mailer.Dto.ContactGroups;
 using Andes.Mailer.Dto.Pagination;
 using Andes.Mailer.Entity.ContactGroups;
-using Andes.Mailer.Entity.Users;
 using Andes.Mailer.Repository.Sql.DbContexts;
 using Andes.Mailer.Service.Exceptions;
 using Andes.Mailer.Service.Users;
@@ -122,7 +121,7 @@ public sealed class ContactGroupService(AndesMailerDbContext ctx, IDirectoryUser
             })
             .ToListAsync(cancellationToken);
 
-        var creators = await GetUserNamesIncludingDeactivatedAsync([.. rows.Select(r => r.CreatedById).Distinct()], cancellationToken);
+        var creators = await _ctx.Users.GetNamesIncludingDeactivatedAsync([.. rows.Select(r => r.CreatedById).Distinct()], cancellationToken);
         List<ContactGroupSummaryDto> items =
         [
             .. rows.Select(r => new ContactGroupSummaryDto(
@@ -210,17 +209,10 @@ public sealed class ContactGroupService(AndesMailerDbContext ctx, IDirectoryUser
 
     #region Private methods
 
-    // A query of its own, because ignoring the deactivation filter applies to a whole query: joined to the groups, it would either
-    // drop those of a deactivated creator or bring back deactivated groups.
-    private Task<Dictionary<Guid, string>> GetUserNamesIncludingDeactivatedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => _ctx.Users
-        .AsNoTracking()
-        .IgnoreQueryFilters(["Deactivation"])
-        .Where(u => ids.Contains(u.Id))
-        .Select(u => new { u.Id, FullName = User.ComposeFullName(u.FirstName, u.LastName) })
-        .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
-
-    private static string? NormalizeDescription(string? description) =>
-        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    private static string? NormalizeDescription(string? description)
+    {
+        return string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    }
 
     // Keeps the rows of addresses that stay, so their directory lookup is not repeated and unchanged members are not rewritten.
     // A dropped address is deactivated, not deleted, so the group's rows keep who added and removed each address and when.

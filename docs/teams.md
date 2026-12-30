@@ -47,7 +47,7 @@ Both tables live in the `Core` schema and arrive in the migration `Andes.Mailer.
 | `AvatarColorId` | The colour of the team's avatar, a foreign key to `[Core.Ref].[TeamColor]`. Defaults to `Mint`. |
 | `DefaultSignature` | The team's HTML signature. See [Team settings](#team-settings). |
 | `ConfirmRecipientsAbove` | The recipient count above which sending should ask for confirmation. See [Team settings](#team-settings). |
-| `DateCreated`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as [`[Core].[User]`](users-and-permissions.md#coreuser). |
+| `DateCreated`, `ModifiedById`, `DateModified`, `DateDeactivated`, `Version` | The same audit, soft-delete, and `rowversion` columns as [`[Core].[User]`](users-and-permissions.md#coreuser). |
 
 One mailbox serves one team. The API checks both the address and the object id, because a mailbox's `mail` and `userPrincipalName` are two spellings of the same account. The database enforces both as unique indexes among active teams, so if two concurrent requests use two addresses of one mailbox, one succeeds and the other gets a 409.
 
@@ -57,7 +57,7 @@ One mailbox serves one team. The API checks both the address and the object id, 
 | --- | --- |
 | `TeamId`, `UserId` | A foreign key to each table. A unique index on the pair covers **every** row, active or not, so a user has at most one membership row per team. |
 | `RoleId` | `TeamAdministrator` (2) or `TeamMember` (3), enforced by the `CK_TeamMember_RoleId` check constraint. |
-| `DateCreated`, `DateModified`, `DateDeactivated`, `Version` | Removing a member soft-deletes the row. |
+| `DateCreated`, `ModifiedById`, `DateModified`, `DateDeactivated`, `Version` | The same [audit columns](users-and-permissions.md#coreuser). Removing a member soft-deletes the row. |
 
 Re-adding a removed member reactivates the same row and sets the new role. `dateCreated` therefore keeps the **original** join date.
 
@@ -109,12 +109,12 @@ The three writes accept an optional `Idempotency-Key`; see [Idempotency](idempot
   "memberCount": 4,
   "administratorCount": 1,
   "dateCreated": "2026-11-15T19:40:02+00:00",
-  "dateModified": null,
+  "dateModified": "2026-11-15T19:40:02+00:00",
   "version": "AAAAAAAAB9E="
 }
 ```
 
-`memberCount` and `administratorCount` count active members, so a screen can warn before the last administrator leaves. `version` is the base64 row version. Send it back unchanged when you update the team.
+`dateModified` is never null, here and on the [member object](#the-member-object); it equals `dateCreated` until the first change. `memberCount` and `administratorCount` count active members, so a screen can warn before the last administrator leaves. `version` is the base64 row version. Send it back unchanged when you update the team.
 
 ### List teams
 
@@ -257,7 +257,7 @@ The four writes accept an optional `Idempotency-Key`; see [Idempotency](idempote
   "email": "ana@andes.example",
   "role": "TeamMember",
   "dateCreated": "2026-11-15T19:52:30+00:00",
-  "dateModified": null,
+  "dateModified": "2026-11-15T19:52:30+00:00",
   "version": "AAAAAAAAB9F="
 }
 ```

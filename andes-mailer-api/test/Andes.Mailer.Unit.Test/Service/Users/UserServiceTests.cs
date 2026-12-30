@@ -144,6 +144,33 @@ public sealed class UserServiceTests : IDisposable
         await Assert.ThrowsAsync<NotFoundException>(() => CreateService(verifyCtx).GetAsync(existing.Id, TestContext.Current.CancellationToken));
     }
 
+    // Their row references itself then, which must not count as something that still depends on them.
+    [Fact]
+    public async Task DeactivateAsync_UserWhoLastChangedTheirOwnRowAndMembership_HidesUser()
+    {
+        var team = await _fixture.AddTeamAsync();
+        var existing = await _fixture.AddUserAsync("ada@contoso.com");
+        _fixture.Actor.UserId = existing.Id;
+        await _fixture.AddTeamMemberAsync(team.Id, existing.Id);
+        await using (var renameCtx = _fixture.CreateContext())
+        {
+            (await renameCtx.Users.SingleAsync(u => u.Id == existing.Id, TestContext.Current.CancellationToken)).FirstName = "Augusta";
+            await renameCtx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var administrator = await _fixture.AddUserAsync("grace@contoso.com");
+        _fixture.Actor.UserId = administrator.Id;
+        await using (var ctx = _fixture.CreateContext())
+        {
+            await CreateService(ctx).DeactivateAsync(existing.Id, administrator.Id, TestContext.Current.CancellationToken);
+        }
+
+        await using var verifyCtx = _fixture.CreateContext();
+        var row = await verifyCtx.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == existing.Id, TestContext.Current.CancellationToken);
+        Assert.NotNull(row.DateDeactivated);
+        Assert.Equal(administrator.Id, row.ModifiedById);
+    }
+
     [Fact]
     public async Task DeactivateAsync_UserWithRole_RevokesRole()
     {
@@ -331,11 +358,17 @@ public sealed class UserServiceTests : IDisposable
             CreateService(ctx).EnsureActiveAsync("nobody@contoso.com", TestContext.Current.CancellationToken));
     }
 
-    public void Dispose() => _fixture.Dispose();
+    public void Dispose()
+    {
+        _fixture.Dispose();
+    }
 
     #region Private methods
 
-    private UserService CreateService(AndesMailerDbContext ctx) => new(ctx, _directory);
+    private UserService CreateService(AndesMailerDbContext ctx)
+    {
+        return new(ctx, _directory);
+    }
 
     private async Task<UserDto> GetAsync(Guid id)
     {

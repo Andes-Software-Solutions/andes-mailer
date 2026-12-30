@@ -1,4 +1,5 @@
 using Andes.Mailer.Common.Constants;
+using Andes.Mailer.Repository.Sql.Models;
 
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Identity.Web;
@@ -6,7 +7,8 @@ using Microsoft.Identity.Web;
 namespace Andes.Mailer.Api.Middleware;
 
 /// <summary>
-/// Puts the caller and the routed team on the logs the request writes after authentication and on the request's trace.
+/// Puts the caller and the routed team on the logs the request writes after authentication and on the request's trace, and records the
+/// caller as the user who makes the request's changes.
 /// </summary>
 /// <remarks>
 /// It runs right after authentication, the first point the caller is known. The caller is the Entra object id only, never a name or an
@@ -23,9 +25,14 @@ internal sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Req
     private readonly RequestDelegate _next = next;
     private readonly ILogger<RequestContextMiddleware> _logger = logger;
 
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, AuditActor actor)
     {
         var userId = context.User.GetObjectId();
+        if (Guid.TryParse(userId, out var callerId))
+        {
+            actor.UserId = callerId;
+        }
+
         var teamId = context.GetRouteValue(TeamIdRouteValue) as string;
         if (userId is null && teamId is null)
         {
